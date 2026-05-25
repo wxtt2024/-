@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>银龄守护 - 智能用药助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        function app() {
+            return {
+                currentPage: 'start',
+                showAuth: false,
+                toast: null,
+                toastType: 'success', // 新增：控制Toast图标显示
+                profile: {
+                    gender: '女',
+                    age: '66-70岁',
+                    height: '165',
+                    weight: '60',
+                    conditions: ['高血压']
+                },
+                meds: [
+                    { 
+                        id: 1, 
+                        name: '苯磺酸氨氯地平片', 
+                        dosage: '1', 
+                        unit: '片', 
+                        freq: '1', 
+                        time: '08:30', 
+                        timing: '饭后服用', 
+                        totalDays: '30', 
+                        taken: false, 
+                        stock: 12, 
+                        overdueMinutes: 0,
+                        skipped: false,
+                        isOverdue: false,
+                        lastTakenTimestamp: null
+                    },
+                    {
+                        id: 2,
+                        name: '阿司匹林肠溶片',
+                        dosage: '1',
+                        unit: '片',
+                        freq: '1',
+                        time: '08:30',
+                        timing: '饭后服用',
+                        totalDays: '30',
+                        taken: false,
+                        stock: 5, 
+                        overdueMinutes: 0,
+                        skipped: false,
+                        isOverdue: false,
+                        lastTakenTimestamp: null
+                    },
+                    {
+                        id: 3,
+                        name: '盐酸二甲双胍缓释片',
+                        dosage: '1',
+                        unit: '片',
+                        freq: '2',
+                        time: '12:00',
+                        timing: '随餐服用',
+                        totalDays: '30',
+                        taken: false,
+                        stock: 4, 
+                        overdueMinutes: 0,
+                        skipped: false,
+                        isOverdue: false,
+                        lastTakenTimestamp: null
+                    }
+                ],
+                newMedData: {
+                    name: '',
+                    dosage: '', 
+                    unit: '片',
+                    freq: '',   
+                    time: '',   
+                    timing: '', 
+                    totalDays: '',
+                    stock: '30'
+                },
+                // 模拟系统时间调节器
+                simulatedTime: '10:30',
+                showMissedDrawer: false,
+                selectedMissedMed: null,
+                missedLog: [],
+
+                // 用药不适上报变量
+                adverseReportData: {
+                    medId: null,
+                    symptoms: [],
+                    time: ''
+                },
+                
+                // 不适症状库全面深度扩容 (生理不适标签)
+                symptomsList: ['头晕', '恶心', '呕吐', '皮疹', '乏力', '心悸', '胸闷', '腹泻', '胃痛', '嗜睡', '视力模糊', '皮肤瘙痒', '其他'],
+                
+                // 联合用药提醒变量
+                selectedMedsForCheck: [],
+                showInteractionResult: false,
+
+                // 重复服药拦截变量
+                showDuplicateDrawer: false,
+                duplicateMed: null,
+                duplicateTimeStr: '',
+                
+                // 药箱编辑与自定义时长控制变量
+                isEditing: false,
+                editingMedId: null,
+                durationMode: '', // 控制快捷天数高亮: '7', '14', '30', '90', 'custom'
+                showNewMedBanner: false, // 是否展示安全引导横幅的控制变量
+
+                // 统一标准免责文案（严格规避医学诊断与处方指导风险）
+                disclaimerText: "本助手仅提供健康记录与生活辅助服务，不构成医疗建议，具体用药方案请遵循医生或药师指导。",
+
+                // 消息提示中心数据流
+                notifications: [
+                    { id: 1, title: '服药提醒', time: '08:30', content: '王老师，该吃苯磺酸氨氯地平片了哦。', status: '新消息' },
+                    { id: 2, title: '健康贴士', time: '10:00', content: '雨天路滑，建议您尽量减少外出。', status: '新消息' },
+                    { id: 3, title: '库存预警', time: '刚才', content: '您的苯磺酸氨氯地平片数量较低，请注意适时补充。', status: '新消息' }
+                ],
+
+                // 隐私合规 & 权限管理
+                showPrivacyModal: false,
+                cameraGranted: false,
+                micGranted: false,
+                
+                // 相册、定位授权开关
+                galleryGranted: false, 
+                locationGranted: false, // ------------------ 【增量：是否获取定位IP权限标记（解决北京天气冲突）】 ------------------
+                locationCity: '未知位置',
+                
+                showCameraPermissionModal: false,
+                showMicPermissionModal: false,
+                showGalleryPermissionModal: false, 
+                showLocationPermissionModal: false, // 定位仿真许可窗口
+                pendingPermissionCallback: null,
+
+                // 守护人绑定
+                guardianBound: false,
+                guardianPhone: '',
+                showInviteCode: false,
+
+                // 健康管家对话闭环与打字即时输入
+                chatMessages: [
+                    { id: 1, sender: 'ai', text: '王老师，早上好！我已经为您检查过今天的用药计划了，请问有什么想聊聊的？（本健康助理所提供资讯不构成医学处方及诊断，请以医生医嘱为准。）' }
+                ],
+                chatInputText: '', // ------------------ 【增量：打字即时输入存储字段（解决无打字痛点）】 ------------------
+
+                // 语音快捷补药
+                showVoiceModal: false,
+                voiceState: 'listening', // 'listening', 'parsed'
+                parsedVoiceResult: {
+                    name: '阿司匹林肠溶片',
+                    qty: 30,
+                    unit: '片'
+                },
+
+                init() {
+                    setTimeout(() => { 
+                        if (this.currentPage === 'start') {
+                            this.currentPage = 'login'; 
+                        }
+                    }, 2000);
+
+                    this.updateOverdueMinutes();
+
+                    this.$watch('currentPage', () => {
+                        this.$nextTick(() => { 
+                            if (window.lucide) {
+                                lucide.createIcons(); 
+                            }
+                        });
+                    });
+
+                    this.$nextTick(() => { 
+                        if (window.lucide) {
+                            lucide.createIcons(); 
+                        }
+                    });
+                },
+
+                triggerToast(msg, type = 'success') {
+                    this.toast = msg;
+                    this.toastType = type;
+                    setTimeout(() => { this.toast = null; }, 2000);
+                },
+                
+                toggleCondition(item) {
+                    if (this.profile.conditions.includes(item)) {
+                        this.profile.conditions = this.profile.conditions.filter(c => c !== item);
+                    } else {
+                        this.profile.conditions.push(item);
+                    }
+                },
+
+                // 消息提示中心动态写入
+                addNotification(title, content, status) {
+                    this.notifications.unshift({
+                        id: Date.now(),
+                        title: title,
+                        time: this.simulatedTime,
+                        content: content,
+                        status: status
+                    });
+                },
+
+                getUnreadCount() {
+                    return this.notifications.filter(n => n.status === '新消息' || n.status === '异常警报').length;
+                },
+
+                markAllNotificationsRead() {
+                    this.notifications.forEach(n => {
+                        if (n.status === '新消息') {
+                            n.status = '已处理';
+                        } else if (n.status === '异常警报') {
+                            n.status = '已归档';
+                        }
+                    });
+                    this.triggerToast('已全部标记为已读');
+                },
+
+                // 权限拦截
+                executeWithCameraPermission(callback) {
+                    if (this.cameraGranted) {
+                        callback();
+                    } else {
+                        this.pendingPermissionCallback = callback;
+                        this.showCameraPermissionModal = true;
+                    }
+                },
+
+                executeWithMicPermission(callback) {
+                    if (this.micGranted) {
+                        callback();
+                    } else {
+                        this.pendingPermissionCallback = callback;
+                        this.showMicPermissionModal = true;
+                    }
+                },
+
+                executeWithGalleryPermission(callback) {
+                    if (this.galleryGranted) {
+                        callback();
+                    } else {
+                        this.pendingPermissionCallback = callback;
+                        this.showGalleryPermissionModal = true;
+                    }
+                },
+
+                executeWithLocationPermission(callback) {
+                    if (this.locationGranted) {
+                        callback();
+                    } else {
+                        this.pendingPermissionCallback = callback;
+                        this.showLocationPermissionModal = true;
+                    }
+                },
+
+                grantCamera() {
+                    this.cameraGranted = true;
+                    this.showCameraPermissionModal = false;
+                    if (this.pendingPermissionCallback) {
+                        this.pendingPermissionCallback();
+                        this.pendingPermissionCallback = null;
+                    }
+                },
+
+                grantMic() {
+                    this.micGranted = true;
+                    this.showMicPermissionModal = false;
+                    if (this.pendingPermissionCallback) {
+                        this.pendingPermissionCallback();
+                        this.pendingPermissionCallback = null;
+                    }
+                },
+
+                grantGallery() {
+                    this.galleryGranted = true;
+                    this.showGalleryPermissionModal = false;
+                    if (this.pendingPermissionCallback) {
+                        this.pendingPermissionCallback();
+                        this.pendingPermissionCallback = null;
+                    }
+                },
+
+                // ------------------ 【增量：授权获取 IP 地址/定位仿真】 ------------------
+                grantLocation() {
+                    this.locationGranted = true;
+                    this.locationCity = '北京';
+                    this.showLocationPermissionModal = false;
+                    this.triggerToast('定位授权成功：当前城市 北京');
+                    if (this.pendingPermissionCallback) {
+                        this.pendingPermissionCallback();
+                        this.pendingPermissionCallback = null;
+                    } else {
+                        this.currentPage = 'ob_1';
+                    }
+                },
+
+                refuseLocation() {
+                    this.locationGranted = false;
+                    this.locationCity = '未知位置';
+                    this.showLocationPermissionModal = false;
+                    this.triggerToast('未获取到地理位置', 'error');
+                    if (this.pendingPermissionCallback) {
+                        this.pendingPermissionCallback();
+                        this.pendingPermissionCallback = null;
+                    } else {
+                        this.currentPage = 'ob_1';
+                    }
+                },
+
+                // 守护人绑定
+                confirmGuardian() {
+                    if (!this.guardianPhone || !/^1[3-9]\d{9}$/.test(this.guardianPhone)) {
+                        this.triggerToast('请输入正确的11位手机号', 'error');
+                        return;
+                    }
+                    this.guardianBound = true;
+                    this.triggerToast('守护人绑定成功！');
+                    this.addNotification('守护人绑定', `成功绑定亲情守护人手机号：${this.guardianPhone}，后续用药记录事实及不适反馈将自动同步。`, '新消息');
+                    this.currentPage = 'home';
+                },
+
+                skipGuardian() {
+                    this.guardianBound = false;
+                    this.triggerToast('已进入系统，可随时在首页绑定');
+                    this.currentPage = 'home';
+                },
+
+                // ------------------ 【增量：打字输入流发送与AI合规防区反馈】 ------------------
+                sendTextMessage() {
+                    if (!this.chatInputText.trim()) return;
+                    const text = this.chatInputText.trim();
+                    this.chatMessages.push({ id: Date.now(), sender: 'user', text: text });
+                    this.chatInputText = '';
+                    this.scrollToBottom();
+                    
+                    // 自动匹配智能生活提醒
+                    setTimeout(() => {
+                        this.chatMessages.push({
+                            id: Date.now() + 1,
+                            sender: 'ai',
+                            text: `王老师，我已收到您的消息：“${text}”。\n\n作为您的用药记录助理，本助手仅支持客观生活登记、低库存提醒。我无法对您的机体不适开展AI医学诊断，也无权为您评估药物化学配伍安全性、指导AI减少或微调服用量。为了您的身体健康，具体疾病疑惑请严格遵循您的线下开药医院医生和医生处方。`
+                        });
+                        this.scrollToBottom();
+                    }, 800);
+                },
+
+                // 智能管家快捷点击
+                sendQuickMessage(type) {
+                    if (type === 'medToday') {
+                        this.chatMessages.push({ id: Date.now(), sender: 'user', text: '今天怎么吃药？' });
+                        setTimeout(() => {
+                            let medList = this.meds.map(m => `• ${m.name}：计划 ${m.time} (${m.timing}) 登记服用 ${m.dosage}${m.unit}`).join('\n');
+                            this.chatMessages.push({
+                                id: Date.now() + 1,
+                                sender: 'ai',
+                                text: `王老师，您今日登记的服药计划如下：\n\n${medList}\n\n本功能仅用于服药事实打卡记录，请严格按照医生医嘱或线下药师指导的具体方案服用。服药后点击“打卡”即可记录。`
+                            });
+                            this.scrollToBottom();
+                        }, 800);
+                    } else if (type === 'taboo') {
+                        this.chatMessages.push({ id: Date.now(), sender: 'user', text: '查查药禁忌' });
+                        setTimeout(() => {
+                            this.chatMessages.push({
+                                id: Date.now() + 1,
+                                sender: 'ai',
+                                text: `根据您药箱内的登记情况，建议您注意以下通用服药生活事项：\n\n⚠️ 服药期间请尽量避免饮酒，以免影响药效或产生不适。\n🍊 如有特殊饮食疑问（如能否搭配某类食物），请咨询您的开药医生或线下药师。\n💊 如不清楚某种药品的具体禁忌，可查阅药品包装盒说明书的【注意事项】栏目。\n\n以上为通用生活提醒，不构成针对您个人病情的医疗建议，请遵医嘱。`
+                            });
+                            this.scrollToBottom();
+                        }, 800);
+                    } else if (type === 'uncomfortable') {
+                        this.chatMessages.push({ id: Date.now(), sender: 'user', text: '感觉不舒服' });
+                        setTimeout(() => {
+                            this.chatMessages.push({
+                                id: Date.now() + 1,
+                                sender: 'ai',
+                                text: `王老师，身体不舒服千万不要硬撑。本健康助手仅负责用药数据记录与家属通知，无法进行病因分析与医学诊断。我已经帮您准备好了「用药不适记录」绿色通道，您可以点击下方按钮登记不适，系统将立即通知您的子女。若症状严重，请立刻就医或联系主治医师。`,
+                                showLink: true
+                            });
+                            this.scrollToBottom();
+                        }, 800);
+                    }
+                },
+
+                scrollToBottom() {
+                    this.$nextTick(() => {
+                        const container = document.getElementById('chat-scroll-area');
+                        if (container) container.scrollTop = container.scrollHeight;
+                        if (window.lucide) lucide.createIcons();
+                    });
+                },
+
+                // 语音极速补药
+                startVoiceRefill() {
+                    this.executeWithMicPermission(() => {
+                        this.showVoiceModal = true;
+                        this.voiceState = 'listening';
+                        this.parsedVoiceResult = {
+                            name: '阿司匹林肠溶片',
+                            qty: 30,
+                            unit: '片'
+                        };
+                    });
+                },
+
+                // 模拟语音输入快捷点击
+                simulatedVoiceInput(text, isNewDrug) {
+                    this.voiceState = 'listening';
+                    this.triggerToast('正在模拟接收语音并转换...');
+                    setTimeout(() => {
+                        if (isNewDrug) {
+                            this.parsedVoiceResult = {
+                                name: '阿莫西林胶囊',
+                                qty: 20,
+                                unit: '粒'
+                            };
+                        } else {
+                            this.parsedVoiceResult = {
+                                name: '阿司匹林肠溶片',
+                                qty: 30,
+                                unit: '片'
+                            };
+                        }
+                        this.voiceState = 'parsed';
+                    }, 1200);
+                },
+
+                // 新药拒绝默认剂量跳转与已有药加库存
+                confirmVoiceRefill() {
+                    const targetMed = this.meds.find(m => m.name.includes(this.parsedVoiceResult.name) || this.parsedVoiceResult.name.includes(m.name));
+                    
+                    if (targetMed) {
+                        targetMed.stock += this.parsedVoiceResult.qty;
+                        this.triggerToast(`库存已成功补充 ${this.parsedVoiceResult.qty}${this.parsedVoiceResult.unit}！`);
+                        this.addNotification('药箱补充', `通过话筒补药：已为 ${targetMed.name} 补充库存 ${this.parsedVoiceResult.qty}${this.parsedVoiceResult.unit}。`, '新消息');
+                        this.currentPage = 'med_mgmt';
+                    } else {
+                        this.isEditing = false;
+                        this.editingMedId = null;
+                        this.durationMode = ''; 
+                        this.newMedData = {
+                            name: this.parsedVoiceResult.name,
+                            dosage: '',   
+                            unit: this.parsedVoiceResult.unit,
+                            freq: '',     
+                            time: '',     
+                            timing: '',   
+                            totalDays: '',
+                            stock: this.parsedVoiceResult.qty.toString()
+                        };
+                        this.showNewMedBanner = true; 
+                        this.currentPage = 'med_add';
+                        this.triggerToast('已自动预填新药，请对照说明书强设服药时间和剂量！', 'error');
+                    }
+                    this.showVoiceModal = false;
+                    this.updateOverdueMinutes();
+                },
+
+                // 编辑药箱功能模块
+                startEditMed(med) {
+                    this.isEditing = true;
+                    this.editingMedId = med.id;
+                    this.showNewMedBanner = false; 
+                    this.newMedData = {
+                        name: med.name,
+                        dosage: med.dosage,
+                        unit: med.unit,
+                        freq: med.freq,
+                        time: med.time,
+                        timing: med.timing,
+                        totalDays: med.totalDays,
+                        stock: med.stock.toString()
+                    };
+                    if (['7', '14', '30', '90'].includes(med.totalDays.toString())) {
+                        this.durationMode = med.totalDays.toString();
+                    } else {
+                        this.durationMode = 'custom';
+                    }
+                    this.currentPage = 'med_add';
+                },
+
+                saveEditMed() {
+                    if (!this.newMedData.name) {
+                        this.triggerToast('请输入药品名', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.dosage) {
+                        this.triggerToast('请选择每次剂量', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.freq) {
+                        this.triggerToast('请选择每日频次', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.time) {
+                        this.triggerToast('请设置提醒时间', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.timing) {
+                        this.triggerToast('请选择服用时机', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.totalDays) {
+                        this.triggerToast('请输入计划服用时长', 'error');
+                        return;
+                    }
+
+                    const index = this.meds.findIndex(m => m.id === this.editingMedId);
+                    if (index !== -1) {
+                        this.meds[index] = {
+                            ...this.meds[index],
+                            name: this.newMedData.name,
+                            dosage: this.newMedData.dosage,
+                            unit: this.newMedData.unit,
+                            freq: this.newMedData.freq,
+                            time: this.newMedData.time,
+                            timing: this.newMedData.timing,
+                            totalDays: this.newMedData.totalDays,
+                            stock: parseInt(this.newMedData.stock || 0)
+                        };
+                        this.triggerToast('修改成功');
+                        this.addNotification('日程更新', `修改了 ${this.newMedData.name} 的用药打卡提醒参数。`, '新消息');
+                    }
+                    this.cancelMedAdd();
+                },
+
+                cancelMedAdd() {
+                    this.isEditing = false;
+                    this.editingMedId = null;
+                    this.showNewMedBanner = false;
+                    this.durationMode = '';
+                    this.newMedData = {
+                        name: '', dosage: '', unit: '片', freq: '', time: '', timing: '', totalDays: '', stock: '30'
+                    };
+                    this.currentPage = 'med_mgmt';
+                    this.updateOverdueMinutes();
+                },
+
+                // 用药打卡拦截与业务逻辑
+                toggleMedTaken(m, force = false) {
+                    if (m.taken) {
+                        m.taken = false;
+                        m.stock += parseInt(m.dosage);
+                        this.addNotification('取消打卡', `已取消 ${m.name} 在模拟时刻 ${this.simulatedTime} 的服药事实登记，退回库存。`, '新消息');
+                    } else {
+                        if (m.stock < parseInt(m.dosage)) {
+                            this.triggerToast('库存不足，请先补药！', 'error');
+                            return;
+                        }
+                        // 重复服药拦截 (60分钟内)
+                        if (m.lastTakenTimestamp && (Date.now() - m.lastTakenTimestamp < 3600000) && !force) {
+                            this.duplicateMed = m;
+                            const date = new Date(m.lastTakenTimestamp);
+                            const hours = String(date.getHours()).padStart(2, '0');
+                            const mins = String(date.getMinutes()).padStart(2, '0');
+                            this.duplicateTimeStr = `${hours}:${mins}`;
+                            this.showDuplicateDrawer = true;
+                            return;
+                        }
+                        m.taken = true;
+                        m.skipped = false;
+                        m.stock = Math.max(0, m.stock - parseInt(m.dosage));
+                        m.lastTakenTimestamp = Date.now();
+                        this.triggerToast('打卡成功！您真棒');
+                        
+                        this.addNotification('服药打卡', `王老师在模拟时刻 ${this.simulatedTime} 成功登记了 ${m.name} 的服药行为，本次剂量 ${m.dosage}${m.unit}。`, '已打卡');
+
+                        if (this.getRemainingDays(m) <= 3) {
+                            this.addNotification('库存危机', `警告：您的药品【${m.name}】剩余可用天数仅剩约 ${this.getRemainingDays(m)} 天。请立刻联系家属或线下购药。`, '异常警报');
+                        }
+                    }
+                    this.updateOverdueMinutes();
+                },
+
+                forceTakeMed() {
+                    if (!this.duplicateMed) return;
+                    const m = this.duplicateMed;
+                    m.taken = true;
+                    m.skipped = false;
+                    m.stock = Math.max(0, m.stock - parseInt(m.dosage));
+                    m.lastTakenTimestamp = Date.now();
+                    this.showDuplicateDrawer = false;
+                    this.triggerToast('已记录，请注意用药安全');
+                    this.addNotification('强行服药登记', `⚠️ 风险警告：王老师于短时间内二次登记了 ${m.name}。服药频次过密可能引发机体不适，建议谨遵医嘱。`, '异常警报');
+                    this.updateOverdueMinutes();
+                },
+
+                // 强制校验阻断器
+                addMedPlan() {
+                    if (!this.newMedData.name) {
+                        this.triggerToast('请输入药品名', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.dosage) {
+                        this.triggerToast('请选择每次剂量', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.freq) {
+                        this.triggerToast('请选择每日频次', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.time) {
+                        this.triggerToast('请设置提醒时间', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.timing) {
+                        this.triggerToast('请选择服用时机', 'error');
+                        return;
+                    }
+                    if (!this.newMedData.totalDays) {
+                        this.triggerToast('请输入计划服用时长', 'error');
+                        return;
+                    }
+
+                    this.meds.push({
+                        ...this.newMedData,
+                        id: Date.now(),
+                        taken: false,
+                        skipped: false,
+                        overdueMinutes: 0,
+                        isOverdue: false,
+                        lastTakenTimestamp: null,
+                        stock: parseInt(this.newMedData.stock || 0)
+                    });
+                    this.addNotification('新建日程', `药箱中成功添加了全新服药打卡计划：${this.newMedData.name}。`, '新消息');
+                    this.currentPage = 'med_mgmt';
+                    this.triggerToast('计划开启成功');
+                    this.newMedData = {
+                        name: '', dosage: '', unit: '片', freq: '', time: '', timing: '', totalDays: '', stock: '30'
+                    };
+                    this.showNewMedBanner = false;
+                    this.durationMode = '';
+                    this.updateOverdueMinutes();
+                },
+
+                triggerOcr() {
+                    this.triggerToast('正在 OCR 识别...');
+                    setTimeout(() => { this.currentPage = 'camera_result'; }, 1200);
+                },
+
+                confirmOcrResult() {
+                    this.newMedData = {
+                        name: '阿司匹林肠溶片', dosage: '', unit: '片', freq: '', time: '', timing: '', totalDays: '', stock: '30'
+                    };
+                    this.showNewMedBanner = true; 
+                    this.currentPage = 'med_add';
+                },
+
+                parseTimeToMinutes(t) {
+                    if (!t) return 0;
+                    const [h, m] = t.split(':').map(Number);
+                    return h * 60 + m;
+                },
+
+                updateOverdueMinutes() {
+                    const currMins = this.parseTimeToMinutes(this.simulatedTime);
+                    this.meds.forEach(m => {
+                        const medMins = this.parseTimeToMinutes(m.time);
+                        let diff = currMins - medMins;
+                        m.overdueMinutes = diff >= 0 ? diff : 0;
+                        
+                        let wasOverdue = m.isOverdue;
+                        m.isOverdue = (m.overdueMinutes > 60) && !m.taken && !m.skipped;
+                        
+                        if (m.isOverdue && !wasOverdue) {
+                            this.addNotification('漏服超期告警', `提醒：您登记在 ${m.time} 服用的【${m.name}】已逾期超过一小时未打卡登记。`, '异常警报');
+                        }
+                    });
+                },
+
+                isOverdue(med) {
+                    if (med.taken || med.skipped) {
+                        med.isOverdue = false;
+                        return false;
+                    }
+                    const currMins = this.parseTimeToMinutes(this.simulatedTime);
+                    const medMins = this.parseTimeToMinutes(med.time);
+                    let diff = currMins - medMins;
+                    med.overdueMinutes = diff >= 0 ? diff : 0;
+                    const overdue = med.overdueMinutes > 60;
+                    med.isOverdue = overdue;
+                    return overdue;
+                },
+
+                getRemainingDays(med) {
+                    const singleDose = parseInt(med.dosage || 1);
+                    const dailyFreq = parseInt(med.freq || 1);
+                    const dailyUsage = singleDose * dailyFreq;
+                    if (dailyUsage <= 0) return 999;
+                    return Math.floor(med.stock / dailyUsage);
+                },
+
+                handleMissedClick(med) {
+                    this.selectedMissedMed = med;
+                    this.showMissedDrawer = true;
+                },
+
+                remedyDose() {
+                    if (!this.selectedMissedMed) return;
+                    const med = this.selectedMissedMed;
+                    if (med.stock < parseInt(med.dosage)) {
+                        this.triggerToast('库存不足，请先补药！', 'error');
+                        this.showMissedDrawer = false;
+                        return;
+                    }
+                    med.taken = true;
+                    med.skipped = false;
+                    med.stock = Math.max(0, med.stock - parseInt(med.dosage));
+                    this.triggerToast('已记录补服行为');
+                    this.addNotification('行为补录', `手动进行了漏服行为的补服登记，涉及药品：${med.name}。登记模拟时间：${this.simulatedTime}。`, '新消息');
+                    this.showMissedDrawer = false;
+                    this.updateOverdueMinutes();
+                },
+
+                skipDose() {
+                    if (!this.selectedMissedMed) return;
+                    const med = this.selectedMissedMed;
+                    med.skipped = true;
+                    med.taken = false;
+                    this.missedLog.push({
+                        id: Date.now(),
+                        medId: med.id,
+                        name: med.name,
+                        plannedTime: med.time,
+                        actualTime: this.simulatedTime
+                    });
+                    this.triggerToast('已记录漏服');
+                    this.addNotification('漏服跳过归档', `王老师在模拟时刻 ${this.simulatedTime} 手动勾选跳过了 ${med.name} 的服药，登记为确定未服。`, '已打卡');
+                    this.showMissedDrawer = false;
+                    this.updateOverdueMinutes();
+                },
+
+                openAdverseReport() {
+                    this.adverseReportData.medId = this.meds.length > 0 ? this.meds[0].id : 'general';
+                    this.adverseReportData.symptoms = [];
+                    this.adverseReportData.time = this.simulatedTime;
+                    this.currentPage = 'adverse_report';
+                },
+
+                toggleSymptom(symptom) {
+                    if (this.adverseReportData.symptoms.includes(symptom)) {
+                        this.adverseReportData.symptoms = this.adverseReportData.symptoms.filter(s => s !== symptom);
+                    } else {
+                        this.adverseReportData.symptoms.push(symptom);
+                    }
+                },
+
+                submitAdverseReport() {
+                    if (this.adverseReportData.symptoms.length === 0) {
+                        this.triggerToast('请至少选择一个身体症状！', 'error');
+                        return;
+                    }
+                    if (!this.adverseReportData.time) {
+                        this.triggerToast('请选择不适发生时间！', 'error');
+                        return;
+                    }
+
+                    let medName = '未知药品';
+                    if (this.adverseReportData.medId === 'general') {
+                        medName = '常规药物';
+                    } else {
+                        const targetMed = this.meds.find(m => m.id == this.adverseReportData.medId);
+                        if (targetMed) medName = targetMed.name;
+                    }
+
+                    const symptomsStr = this.adverseReportData.symptoms.join('、');
+                    const timeStr = this.adverseReportData.time;
+
+                    this.addNotification(
+                        '用药不适上报', 
+                        `登记不适行为：服用 ${medName} 后出现 [${symptomsStr}]，发生时刻：${timeStr}。此记录已自动同步给亲情绑定人。`, 
+                        '异常警报'
+                    );
+
+                    this.triggerToast('已记录不适事实并同步至守护人！');
+                    this.adverseReportData = { medId: null, symptoms: [], time: '' };
+                    this.currentPage = 'home';
+                },
+
+                openInteractionPage() {
+                    this.selectedMedsForCheck = [];
+                    this.showInteractionResult = false;
+                    this.currentPage = 'drug_interaction';
+                },
+
+                toggleMedForCheck(id) {
+                    if (this.selectedMedsForCheck.includes(id)) {
+                        this.selectedMedsForCheck = this.selectedMedsForCheck.filter(item => item !== id);
+                    } else {
+                        this.selectedMedsForCheck.push(id);
+                    }
+                },
+
+                runInteractionCheck() {
+                    if (this.selectedMedsForCheck.length < 2) {
+                        this.triggerToast('请至少选择2种药品', 'error');
+                        return;
+                    }
+                    this.showInteractionResult = true;
+                    this.addNotification('合用多药提醒', `长辈触发了多药合用提醒（选择药品数：${this.selectedMedsForCheck.length}）。本程序已警示需物理间隔时间。`, '新消息');
+                },
+
+                getCompletionRate() {
+                    const total = this.meds.reduce((sum, m) => sum + parseInt(m.freq || 1), 0);
+                    const completed = this.meds.filter(m => m.taken).reduce((sum, m) => sum + parseInt(m.freq || 1), 0);
+                    if (total === 0) return { total: 0, completed: 0, percentage: 100 };
+                    const percentage = Math.min(100, Math.round((completed / total) * 100));
+                    return { total, completed, percentage };
+                },
+
+                getInteractionReminders() {
+                    let advices = [];
+                    advices.push("⏰ <b>分时服用建议</b>：同时服用多种药品时，建议每种药物之间间隔至少30分钟，以减轻胃肠负担。");
+                    advices.push("🩺 <b>就医确认提醒</b>：本助手仅作为生活日程记录工具，<b>不提供药物配伍诊断</b>。建议您在下次复诊时，将药箱内的完整药品清单出示给主治医生进行专业核对。以上仅供参考，请遵医嘱。");
+                    return advices;
+                }
+            }
+        }
+    </script>
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        @keyframes scan { 0% { top: 0%; } 100% { top: 100%; } }
+        .animate-scan { animation: scan 2s linear infinite; position: absolute; left: 0; width: 100%; height: 2px; background: #38bdf8; box-shadow: 0 0 15px #38bdf8; }
+        .animate-bounce-in { animation: bounceIn 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes bounceIn { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+        
+        /* 语音声波纹动画 */
+        .wave-bar {
+            width: 4px;
+            height: 15px;
+            background-color: #38bdf8;
+            border-radius: 2px;
+            animation: pulse 1s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { height: 10px; }
+            50% { height: 40px; }
+        }
+        .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+        .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+        .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+        .wave-bar:nth-child(5) { animation-delay: 0.6s; }
+
+        ::-webkit-scrollbar { display: none; }
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-neutral-900 flex justify-center items-center min-h-screen font-sans select-none" 
+      x-data="app()">
+
+    <div class="w-full max-w-[375px] h-[667px] bg-white rounded-[3rem] shadow-2xl overflow-hidden relative border-8 border-neutral-800 text-left">
+        
+        <!-- 启动页 (Start) -->
+        <template x-if="currentPage === 'start'">
+            <div class="h-full w-full bg-white flex flex-col items-center justify-center animate-pulse">
+                <div class="relative flex items-center justify-center shrink-0 aspect-square w-[150px] h-[150px]">
+                    <div class="absolute rounded-full animate-pulse blur-[30px] opacity-40 bg-blue-300 w-[120%] h-[120%]"></div>
+                    <div class="w-full h-full rounded-full relative shadow-xl overflow-hidden" style="background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #B3E5FC 40%, #4FC3F7 100%)">
+                        <div class="absolute inset-0 opacity-20 bg-white blur-sm scale-75 -translate-y-4"></div>
+                    </div>
+                </div>
+                <h1 class="mt-12 font-black tracking-widest text-gray-900 text-3xl">银龄守护</h1>
+            </div>
+        </template>
+
+        <!-- 登录页 (Login) -->
+        <template x-if="currentPage === 'login'">
+            <div class="h-full w-full bg-white flex flex-col items-center px-10 pt-24 text-center relative">
+                <div class="relative flex items-center justify-center shrink-0 aspect-square w-[120px] h-[120px]">
+                    <div class="absolute rounded-full animate-pulse blur-[30px] opacity-40 bg-blue-300 w-[120%] h-[120%]"></div>
+                    <div class="w-full h-full rounded-full relative shadow-xl overflow-hidden" style="background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #B3E5FC 40%, #4FC3F7 100%)"></div>
+                </div>
+                <h2 class="text-3xl font-black mt-10 mb-2">银龄守护</h2>
+                <p class="text-gray-500 text-lg">智慧守护长辈用药安全</p>
+                
+                <button @click="showAuth = true" class="mt-20 w-full h-16 bg-[#07C160] text-white rounded-3xl flex items-center justify-center font-bold text-xl shadow-lg active:scale-95 transition-all">
+                    <i data-lucide="message-circle" class="mr-3"></i> 微信一键授权
+                </button>
+
+                <!-- 微信授权弹窗 -->
+                <div x-show="showAuth" x-transition x-cloak class="absolute inset-0 bg-black/60 z-50 flex flex-col justify-end text-left">
+                    <div class="bg-white p-8 pb-12 rounded-t-[40px] shadow-2xl animate-bounce-in">
+                        <div class="flex items-center space-x-3 mb-6">
+                            <div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center text-[#07C160]"><i data-lucide="shield-check"></i></div>
+                            <span class="font-bold text-lg">微信授权申请</span>
+                        </div>
+                        <h3 class="text-xl font-bold mb-6 text-gray-800">获取你的昵称、头像</h3>
+                        <div class="flex items-center justify-between p-4 border-y border-gray-100 mb-8">
+                            <div class="flex items-center space-x-4">
+                                <div class="w-12 h-12 rounded-xl bg-sky-100 flex items-center justify-center text-sky-500"><i data-lucide="heart-pulse"></i></div>
+                                <div>
+                                    <div class="font-bold text-lg text-gray-800">王老师</div>
+                                    <div class="text-sm text-gray-400">微信昵称</div>
+                                </div>
+                            </div>
+                            <i data-lucide="check" class="text-[#07C160]"></i>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <button @click="showAuth = false" class="bg-gray-100 text-gray-500 h-14 rounded-2xl font-bold">取消</button>
+                            <button @click="showAuth = false; showPrivacyModal = true" class="bg-[#07C160] text-white h-14 rounded-2xl font-bold active:scale-95">允许</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 隐私保护协议 -->
+                <div x-show="showPrivacyModal" x-transition x-cloak class="absolute inset-0 bg-black/60 z-50 flex flex-col justify-end text-left">
+                    <div class="bg-white p-8 pb-10 rounded-t-[40px] shadow-2xl animate-bounce-in flex flex-col max-h-[90%]">
+                        <div class="flex items-center space-x-3 mb-4 shrink-0">
+                            <div class="w-10 h-10 bg-sky-50 rounded-lg flex items-center justify-center text-sky-500"><i data-lucide="file-text"></i></div>
+                            <span class="font-bold text-lg text-gray-800">用药登记服务与隐私保护协议</span>
+                        </div>
+                        
+                        <div class="flex-1 overflow-y-auto pr-2 my-4 text-sm text-gray-600 leading-relaxed space-y-4 font-sans">
+                            <p class="font-bold text-gray-800 text-base">尊敬的王老师，在开始守护前，请您知悉以下安全界限与隐私规范：</p>
+                            <div class="p-4 bg-sky-50 rounded-2xl border border-sky-100 space-y-3 font-medium">
+                                <p>• <span class="text-sky-700 font-bold">纯健康登记生活助手</span>：本服务仅作为日常生活提醒与自我服药事实登记，不提供临床疾病诊断、AI病因分析、AI停药或药量调整建议。本助手提供的数据与方案绝对无法代替线下主治医生的诊治 and 医院医嘱。</p>
+                                <p>• <span class="text-sky-700 font-bold">用药数据收集</span>：我们将记录您登记的身高、体重、慢病自我标识以及具体服药明细，用于推算每日打卡进程、药箱库存消耗提醒等非诊疗业务。</p>
+                                <p>• <span class="text-sky-700 font-bold">家属亲情提醒</span>：经您主动授权绑定，您的子女将作为守护人。当您遇到超期未服、库存预警或手动登记身体不适时，子女可同步查看。</p>
+                            </div>
+                            <p class="text-xs text-gray-400 font-semibold" x-text="disclaimerText"></p>
+                        </div>
+
+                        <!-- ------------------ 【合规模块增量：隐私协议同意后平滑引导 IP/位置 授权】 ------------------ -->
+                        <div class="grid grid-cols-2 gap-4 shrink-0">
+                            <button @click="showPrivacyModal = false" class="bg-gray-100 text-gray-500 h-14 rounded-2xl font-bold">不同意</button>
+                            <button @click="showPrivacyModal = false; showLocationPermissionModal = true" class="bg-sky-400 text-white h-14 rounded-2xl font-bold active:scale-95 shadow-md">同意并继续</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 基础资料 1 -->
+        <template x-if="currentPage === 'ob_1'">
+            <div class="h-full w-full bg-white flex flex-col px-10 pt-16">
+                <div class="text-sky-400 font-bold mb-4 text-sm tracking-widest text-center">基础资料 1/3</div>
+                <h2 class="text-2xl font-bold mb-8">您的性别 and 年龄？</h2>
+                <div class="flex space-x-4 mb-8">
+                    <template x-for="g in ['男', '女']">
+                        <button @click="profile.gender = g" 
+                                :class="profile.gender === g ? 'border-sky-400 bg-sky-50 text-sky-500' : 'border-gray-100 text-gray-300'"
+                                class="flex-1 h-16 rounded-2xl border-2 font-bold text-xl transition-all" x-text="g"></button>
+                    </template>
+                </div>
+                <div class="grid grid-cols-2 gap-3 h-[240px] overflow-y-auto pr-1">
+                    <template x-for="a in ['50-55岁', '56-60岁', '61-65岁', '66-70岁', '71-75岁', '76-80岁', '80+']">
+                        <button @click="profile.age = a" 
+                                :class="profile.age === a ? 'border-sky-400 bg-sky-50 text-sky-500' : 'border-gray-50 text-gray-400'"
+                                class="h-12 rounded-xl border-2 font-medium transition-all" x-text="a"></button>
+                    </template>
+                </div>
+                <button @click="currentPage = 'ob_2'" class="mt-auto mb-10 h-16 bg-sky-400 text-white rounded-2xl font-bold text-xl active:scale-95 shadow-lg">继续</button>
+            </div>
+        </template>
+
+        <!-- 基础资料 2 -->
+        <template x-if="currentPage === 'ob_2'">
+            <div class="h-full w-full bg-white flex flex-col px-10 pt-16">
+                <div class="text-sky-400 font-bold mb-4 text-sm tracking-widest text-center">基础资料 2/3</div>
+                <h2 class="text-2xl font-bold mb-10 text-center">身高 and 体重</h2>
+                <div class="space-y-12">
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center"><span class="text-gray-400 font-bold text-sm">身高 (cm)</span><span class="text-3xl font-black text-sky-400" x-text="profile.height"></span></div>
+                        <input type="range" min="140" max="200" x-model="profile.height" class="w-full h-2 bg-gray-100 rounded-lg accent-sky-400"/>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center"><span class="text-gray-400 font-bold text-sm">体重 (kg)</span><span class="text-3xl font-black text-sky-400" x-text="profile.weight"></span></div>
+                        <input type="range" min="40" max="120" x-model="profile.weight" class="w-full h-2 bg-gray-100 rounded-lg accent-sky-400"/>
+                    </div>
+                </div>
+                <button @click="currentPage = 'ob_3'" class="mt-auto mb-10 h-16 bg-sky-400 text-white rounded-2xl font-bold text-xl active:scale-95 transition-all shadow-lg">下一步</button>
+            </div>
+        </template>
+
+        <!-- 健康档案 3 -->
+        <template x-if="currentPage === 'ob_3'">
+            <div class="h-full w-full bg-white flex flex-col px-10 pt-16 text-left">
+                <div class="flex justify-between items-center mb-6">
+                    <button @click="currentPage = 'ob_2'" class="text-gray-300 font-bold flex items-center"><i data-lucide="chevron-left" class="mr-1"></i>返回</button>
+                    <span class="text-sky-400 font-bold text-sm">健康档案 3/3</span>
+                </div>
+                <h2 class="text-2xl font-bold mb-2">您目前的身体状况？</h2>
+                <p class="text-gray-400 text-sm mb-6">（可多选，仅用于定制生活备药与打卡提醒）</p>
+                <div class="grid grid-cols-2 gap-3 h-[240px] overflow-y-auto pr-1 mb-4">
+                    <template x-for="item in ['高血压', '糖尿病', '血脂偏高', '失眠困扰', '骨质疏松', '视力减退', '关节疼痛', '心脏不适']">
+                        <button @click="toggleCondition(item)" 
+                                :class="profile.conditions.includes(item) ? 'border-emerald-500 bg-emerald-50 text-emerald-600' : 'border-gray-50 text-gray-400'"
+                                class="h-14 rounded-2xl border-2 font-medium transition-all" x-text="item"></button>
+                    </template>
+                </div>
+                <button @click="currentPage = 'bind_guardian'" class="mt-auto mb-10 h-16 bg-sky-400 text-white rounded-2xl font-bold text-xl active:scale-95 shadow-lg">完成设置</button>
+            </div>
+        </template>
+
+        <!-- 绑定守护人页面 -->
+        <template x-if="currentPage === 'bind_guardian'">
+            <div class="h-full w-full bg-white flex flex-col px-8 pt-16 text-left">
+                <div class="text-sky-400 font-bold mb-4 text-sm tracking-widest text-center">绑定亲情守护人</div>
+                <h2 class="text-2xl font-black mb-2 text-gray-800 text-center">让子女一起守护健康</h2>
+                <p class="text-gray-400 text-sm text-center mb-8 leading-relaxed">当您手动登记用药不适、漏服打卡等事实行为后，守护人可同步掌握动态。</p>
+                
+                <div class="space-y-6 flex-1 overflow-y-auto pr-1">
+                    <div class="text-left">
+                        <label class="text-xs text-gray-400 font-bold block mb-2">输入子女/守护人手机号（主动绑定即代表您自愿授权其查看个人历史用药记录）</label>
+                        <input type="tel" maxlength="11" x-model="guardianPhone" placeholder="例如：13812345678" 
+                               class="w-full h-14 bg-gray-50 border-2 border-gray-100 focus:border-sky-400 rounded-2xl px-4 font-bold text-lg outline-none text-gray-800 tracking-wide text-left shadow-sm"/>
+                    </div>
+
+                    <div class="border-t border-dashed border-gray-100 pt-6">
+                        <button @click="showInviteCode = !showInviteCode" class="w-full py-4 px-5 bg-sky-50 text-sky-600 rounded-2xl font-bold text-sm flex items-center justify-between active:scale-98 transition-all">
+                            <span class="flex items-center"><i data-lucide="qr-code" class="mr-2 w-5 h-5"></i>或者：微信分享邀请码</span>
+                            <i data-lucide="chevron-down" class="w-4 h-4 transition-transform" :class="showInviteCode ? 'rotate-180' : ''"></i>
+                        </button>
+                        
+                        <div x-show="showInviteCode" x-transition class="mt-4 p-5 border-2 border-dashed border-sky-100 rounded-3xl bg-sky-50/20 text-center space-y-3">
+                            <p class="text-xs text-gray-400 font-bold">请点击右上角分享给子女，或让其直接扫码绑定：</p>
+                            <div class="w-32 h-32 bg-white border border-gray-100 mx-auto rounded-2xl flex items-center justify-center p-2 shadow-inner">
+                                <div class="w-full h-full bg-slate-800 rounded-xl relative overflow-hidden flex flex-col items-center justify-center text-[10px] text-white p-1">
+                                    <div class="absolute inset-2 border border-sky-400/30"></div>
+                                    <i data-lucide="shield" class="w-8 h-8 text-sky-400 mb-1"></i>
+                                    <span class="font-bold scale-90">微信专属安全授权</span>
+                                </div>
+                            </div>
+                            <span class="inline-block px-3 py-1 bg-white border border-sky-100 rounded-full text-[10px] font-black text-sky-500 uppercase tracking-widest">邀请码：YL7285</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-auto mb-8 space-y-4 shrink-0">
+                    <button @click="confirmGuardian()" class="w-full h-16 bg-sky-400 text-white rounded-3xl font-bold text-lg shadow-lg active:scale-95 transition-all flex items-center justify-center">
+                        <i data-lucide="check" class="mr-2"></i> 确认绑定并启用
+                    </button>
+                    <button @click="skipGuardian()" class="w-full h-12 bg-gray-50 text-gray-400 rounded-2xl font-semibold text-sm hover:bg-gray-100 active:scale-98">
+                        暂不绑定，直接进入首页
+                    </button>
+                </div>
+            </div>
+        </template>
+
+        <!-- 首页 -->
+        <template x-if="currentPage === 'home'">
+            <div class="h-full w-full overflow-y-auto bg-gray-50 pb-24 text-left">
+                <div class="px-6 pt-14 pb-6 bg-white shadow-sm text-left">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex items-center space-x-3 text-left">
+                            
+                            <!-- ------------------ 【增量：绑定 IP/定位仿真交互至定位图标】 ------------------ -->
+                            <button @click="executeWithLocationPermission(() => { triggerToast('位置已经获取更新，北京天气良好'); })" class="text-sky-400 active:scale-90 transition-transform">
+                                <i data-lucide="cloud-rain" class="w-8 h-8"></i>
+                            </button>
+                            
+                            <div class="text-left">
+                                <div class="flex items-center">
+                                    <h1 class="font-bold text-xl">王老师，早安 😊</h1>
+                                    
+                                    <template x-if="guardianBound">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 border border-emerald-200 ml-2 shadow-sm animate-pulse">
+                                            守护人：已绑定
+                                        </span>
+                                    </template>
+                                    <template x-if="!guardianBound">
+                                        <span @click="currentPage = 'bind_guardian'" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-600 border border-amber-200 ml-2 shadow-sm cursor-pointer hover:bg-amber-100 transition-all">
+                                            未绑定守护 ⚠️
+                                        </span>
+                                    </template>
+                                </div>
+                                
+                                <!-- ------------------ 【合规增量：IP 大致定位信息，若未授权位置则呈现未知，可点击申请】 ------------------ -->
+                                <p @click="executeWithLocationPermission(() => {})" 
+                                   class="text-xs text-gray-400 font-bold uppercase cursor-pointer hover:text-sky-500 transition-colors">
+                                    4月22日 · <span x-text="locationCity"></span> <span x-show="locationGranted">12℃</span>
+                                </p>
+                            </div>
+                        </div>
+                        
+                        <button @click="currentPage = 'notifications'" class="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center text-sky-400 border border-gray-100 relative active:scale-90 transition-all">
+                             <i data-lucide="bell" class="w-5 h-5"></i>
+                             <span x-show="getUnreadCount() > 0" 
+                                   x-text="getUnreadCount()" 
+                                   class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full border border-white text-[10px] flex items-center justify-center font-black animate-pulse">
+                             </span>
+                        </button>
+                    </div>
+
+                    <!-- 模拟系统时间调节器 -->
+                    <div class="mt-2 mb-4 flex items-center justify-between bg-sky-50/50 px-3 py-2 rounded-xl border border-sky-100 hidden">
+                        <span class="text-xs text-slate-500 font-black flex items-center">
+                            <i data-lucide="clock" class="w-3.5 h-3.5 mr-1 text-sky-500 animate-spin" style="animation-duration: 8s;"></i> 调速测试模拟时钟
+                        </span>
+                        <select x-model="simulatedTime" @change="updateOverdueMinutes()" class="bg-white border border-slate-200 text-xs font-black rounded-lg px-2 py-0.5 outline-none text-sky-600 shadow-sm cursor-pointer">
+                            <option value="08:00">08:00 (计划服药前)</option>
+                            <option value="09:00">09:00 (正常用药期间)</option>
+                            <option value="10:30">10:30 (已超期至120分钟)</option>
+                            <option value="12:00">12:00 (已超期至210分钟)</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-sky-50 p-4 rounded-2xl border border-sky-100 flex items-start space-x-3 shadow-inner text-left">
+                        <div class="bg-white p-2 rounded-xl shadow-sm"><i data-lucide="sparkles" class="text-sky-500 w-[18px] h-[18px]"></i></div>
+                        <p class="text-sky-900 text-sm font-semibold leading-relaxed text-left">
+                            今天北京有雨，气温较低（12℃），地面湿滑。王老师出门请记得带伞并添件外套，预防感冒，行走时请格外留心脚下安全。
+                        </p>
+                    </div>
+                </div>
+
+                <div class="px-6 mt-6 grid grid-cols-2 gap-4">
+                    <!-- 麦克风权限过滤 -->
+                    <button @click="executeWithMicPermission(() => { currentPage = 'chat'; scrollToBottom() })" class="bg-white p-5 flex flex-col items-center rounded-[32px] shadow-sm border border-sky-50 active:scale-95 transition-all">
+                        <div class="relative flex items-center justify-center shrink-0 aspect-square w-[45px] h-[45px]">
+                            <div class="absolute rounded-full animate-pulse blur-[10px] opacity-40 bg-blue-300 w-full h-full"></div>
+                            <div class="w-full h-full rounded-full relative shadow-md overflow-hidden" style="background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #B3E5FC 40%, #4FC3F7 100%)"></div>
+                        </div>
+                        <h2 class="font-bold text-lg mt-3">智能管家</h2>
+                        <p class="text-sky-400 text-[10px] font-bold">语音咨询与药盒信息</p>
+                    </button>
+                    <!-- 摄像头权限过滤 -->
+                    <button @click="executeWithCameraPermission(() => { currentPage = 'camera' })" class="bg-white p-5 flex flex-col items-center rounded-[32px] shadow-sm border border-orange-50 active:scale-95 transition-all">
+                        <div class="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center text-orange-500 mb-2">
+                            <i data-lucide="camera" class="w-8 h-8"></i>
+                        </div>
+                        <h2 class="font-bold text-lg mt-1">拍照识药</h2>
+                        <p class="text-orange-400 text-[10px] font-bold">OCR 药包文字归档</p>
+                    </button>
+                </div>
+
+                <!-- 降级指标呈现（本页不提供AI诊断与评分，仅作客观服药打卡记录进度摘要） -->
+                <div class="px-6 mt-6 text-left">
+                    <div class="bg-emerald-500 rounded-[28px] p-6 text-white shadow-lg relative overflow-hidden text-left">
+                        <div class="flex justify-between items-center mb-6 text-left">
+                            <div class="space-y-1 text-left">
+                                <div class="text-sm opacity-90 font-bold">今日服药进度摘要</div>
+                                <div class="font-black text-4xl" x-text="getCompletionRate().percentage + '%'"></div>
+                                <div class="text-[11px] opacity-90 font-medium">服药计划打卡完成率</div>
+                            </div>
+                            <i data-lucide="activity" class="w-10 h-10 opacity-50"></i>
+                        </div>
+                        <!-- 本地客观行为指标面板 -->
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="bg-white/20 p-3 rounded-xl text-center border border-white/10 flex flex-col justify-between h-[64px]">
+                                <div class="text-[10px] opacity-90 font-bold tracking-tight">今日待打卡</div>
+                                <div class="font-black text-base" x-text="meds.filter(m => !m.taken && !m.skipped).length + ' 次'"></div>
+                            </div>
+                            <div class="bg-white/20 p-3 rounded-xl text-center border border-white/10 flex flex-col justify-between h-[64px]">
+                                <div class="text-[10px] opacity-90 font-bold tracking-tight">药箱低药量</div>
+                                <div class="font-black text-base animate-pulse" x-text="meds.filter(m => getRemainingDays(m) <= 3).length + ' 种'"></div>
+                            </div>
+                            <div class="bg-white/20 p-3 rounded-xl text-center border border-white/10 flex flex-col justify-between h-[64px]">
+                                <div class="text-[10px] opacity-90 font-bold tracking-tight">不适已记录</div>
+                                <div class="font-black text-base" x-text="notifications.filter(n => n.title.includes('不适') || n.title.includes('异常')).length + ' 次'"></div>
+                            </div>
+                        </div>
+                        <div class="mt-4 text-[9px] text-emerald-100 font-medium leading-relaxed leading-tight">
+                            * 以上数据完全基于您的药箱设定和打卡情况客观汇总。本助手作为记录和生活提醒工具，不进行病理性判断和诊断，严重时请立即前往线下就医。
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-6 mt-8 space-y-4 text-left">
+                    <h3 class="font-bold text-lg flex items-center space-x-2"><i data-lucide="clock" class="text-orange-400 w-5 h-5"></i> <span>今日服药打卡</span></h3>
+                    <template x-if="meds.length === 0">
+                        <div class="bg-white rounded-2xl p-8 border-2 border-dashed border-gray-100 text-center text-gray-300 font-bold">
+                            今天没有待服药物
+                        </div>
+                    </template>
+                    <template x-for="m in meds">
+                        <div :class="m.taken ? 'border-emerald-100 bg-emerald-50/20' : (m.skipped ? 'border-gray-200 bg-gray-100/50 opacity-60' : (isOverdue(m) ? 'border-red-100 border-l-[3px] border-l-red-500 bg-red-50/10' : 'border-orange-50'))" 
+                             class="bg-white rounded-2xl p-5 border-2 flex items-center justify-between shadow-sm transition-all text-left">
+                            <div class="text-left flex-1 min-w-0 pr-2">
+                                <h4 :class="(m.taken || m.skipped) ? 'text-gray-300 line-through' : 'text-gray-800'" class="font-bold text-lg truncate" x-text="m.name"></h4>
+                                <p :class="m.taken ? 'text-emerald-500' : (m.skipped ? 'text-gray-400' : (isOverdue(m) ? 'text-red-500' : 'text-orange-500'))" class="text-sm font-bold" x-text="`${m.time} ${m.timing ? m.timing : ''} · ${m.dosage}${m.unit}`"></p>
+                            </div>
+                            
+                            <!-- 漏服状态控制按钮 -->
+                            <div class="shrink-0">
+                                <button x-show="m.taken" @click="toggleMedTaken(m)" class="flex items-center justify-center transition-all w-16 h-10 rounded-full bg-emerald-500">
+                                    <i data-lucide="check" class="text-white w-5 h-5"></i>
+                                </button>
+                                
+                                <button x-show="m.skipped" disabled class="flex items-center justify-center transition-all w-16 h-10 rounded-full bg-gray-300 cursor-not-allowed">
+                                    <span class="text-white font-bold text-xs">已漏服记录</span>
+                                </button>
+
+                                <button x-show="!m.taken && !m.skipped && isOverdue(m)" @click="handleMissedClick(m)" class="flex items-center justify-center transition-all w-[72px] h-10 rounded-full bg-red-400 hover:bg-red-500 shadow-md">
+                                    <span class="text-white font-black text-xs">已漏服？</span>
+                                </button>
+
+                                <button x-show="!m.taken && !m.skipped && !isOverdue(m)" @click="toggleMedTaken(m)" class="flex items-center justify-center transition-all w-16 h-10 rounded-full bg-sky-400 shadow-md">
+                                    <span class="text-white font-bold text-sm">打卡</span>
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- 用药不适记录入口 -->
+                <div class="px-6 mt-6 text-left">
+                    <button @click="openAdverseReport()" 
+                            class="w-full bg-orange-50 hover:bg-orange-100/70 border border-orange-100 rounded-3xl p-4 flex items-center justify-between transition-all active:scale-95 shadow-sm">
+                        <div class="flex items-center space-x-3 text-left">
+                            <div class="bg-orange-500/10 p-2.5 rounded-2xl text-orange-500 flex items-center justify-center">
+                                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="font-bold text-base text-gray-800">用药后不舒服？点此记录</p>
+                                <p class="text-[11px] text-orange-500 font-bold mt-0.5">登记症状事实，同步给守护人子女</p>
+                            </div>
+                        </div>
+                        <i data-lucide="chevron-right" class="text-orange-400 w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="px-6 mt-8 grid grid-cols-2 gap-4 pb-4">
+                    <button @click="currentPage = 'sync'; setTimeout(() => currentPage = 'report', 1500)" class="bg-white rounded-2xl p-6 flex flex-col items-center justify-center border border-gray-100 active:scale-95 shadow-sm">
+                        <i data-lucide="trending-up" class="text-sky-400 mb-2"></i>
+                        <span class="font-bold text-gray-700">用药记录摘要</span>
+                    </button>
+                    <button @click="currentPage = 'med_mgmt'" class="bg-white rounded-2xl p-6 flex flex-col items-center justify-center border border-gray-100 active:scale-95 shadow-sm">
+                        <i data-lucide="bell" class="text-orange-400 mb-2"></i>
+                        <span class="font-bold text-gray-700">我的药箱</span>
+                    </button>
+                </div>
+
+                <!-- 统一标准免责声明底部 -->
+                <div class="px-6 pb-12">
+                    <div class="p-4 bg-gray-100 rounded-2xl text-[10px] text-gray-400 font-medium leading-relaxed border border-gray-200" x-text="disclaimerText"></div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 我的药箱 -->
+        <template x-if="currentPage === 'med_mgmt'">
+            <div class="h-full w-full flex flex-col bg-gray-50 text-left font-sans">
+                <div class="px-6 pt-12 pb-4 flex items-center justify-between bg-white border-b sticky top-0 z-30 shadow-sm text-left">
+                    <button @click="currentPage = 'home'" class="flex items-center text-sky-400 active:opacity-50"><i data-lucide="chevron-left" class="w-6 h-6 stroke-[3]"></i><span class="font-bold text-lg ml-1">返回</span></button>
+                    <h2 class="font-bold text-lg flex-1 text-center text-gray-800">我的药箱</h2>
+                    <div class="w-10"></div>
+                </div>
+                
+                <div class="flex-1 p-6 overflow-y-auto space-y-4 pb-20 text-left">
+                    
+                    <!-- 话筒极速语音补药 -->
+                    <button @click="startVoiceRefill()" 
+                            class="w-full bg-gradient-to-r from-sky-400 to-blue-500 text-white rounded-3xl p-5 flex items-center justify-between shadow-md active:scale-95 transition-all">
+                        <div class="flex items-center space-x-3 text-left">
+                            <div class="bg-white/25 p-2.5 rounded-2xl text-white flex items-center justify-center animate-bounce" style="animation-duration: 2s;">
+                                <i data-lucide="mic" class="w-6 h-6"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="font-black text-lg">话筒补药</p>
+                                <p class="text-xs opacity-90 font-medium">点此说话，AI 自动提取药名并增加库存</p>
+                            </div>
+                        </div>
+                        <i data-lucide="chevron-right" class="text-white opacity-80 w-5 h-5"></i>
+                    </button>
+
+                    <template x-for="med in meds" :key="med.id">
+                        <div class="bg-white p-5 rounded-3xl shadow-sm relative border border-white text-left">
+                            <!-- 编辑修改与删除按钮组 -->
+                            <div class="absolute top-5 right-5 flex space-x-3 text-gray-400">
+                                <button @click="startEditMed(med)" class="hover:text-sky-500 active:scale-90 transition-transform"><i data-lucide="edit-2" class="w-5 h-5"></i></button>
+                                <button @click="meds = meds.filter(m => m.id !== med.id); addNotification('计划删除', `删除了药箱中的 ${med.name} 药物计划。`, '新消息');" class="hover:text-red-500 active:scale-90 transition-transform"><i data-lucide="trash-2" class="w-5 h-5"></i></button>
+                            </div>
+
+                            <h3 class="font-bold text-xl mb-1 pr-16 text-gray-800" x-text="med.name"></h3>
+                            
+                            <!-- 库存预警 -->
+                            <div x-show="getRemainingDays(med) <= 7" class="mb-3 transition-all duration-300">
+                                <div x-show="getRemainingDays(med) <= 3" 
+                                     class="py-2 px-3 bg-red-50 text-red-500 rounded-xl text-xs font-bold leading-relaxed">
+                                    ⚠️ 仅剩约<span class="font-black text-sm" x-text="getRemainingDays(med)"></span>天用量，请及时购买补给
+                                </div>
+                                <div x-show="getRemainingDays(med) >= 4 && getRemainingDays(med) <= 7" 
+                                     class="py-2 px-3 bg-yellow-50 text-yellow-600 rounded-xl text-xs font-bold leading-relaxed">
+                                    📦 约剩<span class="font-black text-sm" x-text="getRemainingDays(med)"></span>天用量，建议近期进行备药
+                                </div>
+                            </div>
+
+                            <div class="mb-4 bg-gray-50 p-3 rounded-2xl flex items-center justify-between">
+                                <div class="flex items-center space-x-2 text-gray-500">
+                                    <i data-lucide="package" class="w-4 h-4"></i>
+                                    <span class="text-xs font-bold uppercase tracking-widest">剩余药量</span>
+                                </div>
+                                <div :class="med.stock <= (parseInt(med.dosage) * 5) ? 'text-red-500' : 'text-emerald-500'" class="font-black text-lg">
+                                    <span x-text="`${med.stock} ${med.unit}`"></span>
+                                    <span class="text-[10px] ml-1 text-gray-400 font-normal" x-text="`(约能用 ${Math.floor(med.stock / parseInt(med.dosage))} 次)`"></span>
+                                </div>
+                            </div>
+                            <div class="flex space-x-2 mb-4">
+                                <span class="px-3 py-1 bg-sky-50 text-sky-500 rounded-full text-xs font-bold uppercase tracking-widest" x-text="`持续${med.totalDays}天`"></span>
+                                <span class="px-3 py-1 bg-orange-50 text-orange-500 rounded-full text-xs font-bold uppercase tracking-widest" x-text="med.timing ? med.timing : '常态服用'"></span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4 p-4 bg-gray-50 rounded-2xl text-left">
+                                <div class="text-left"><span class="text-gray-400 text-[10px] font-bold uppercase block mb-1">每次剂量</span><span class="font-bold text-gray-700" x-text="`${med.dosage}${med.unit}`"></span></div>
+                                <div class="text-left"><span class="text-gray-400 text-[10px] font-bold uppercase block mb-1">提醒服用时间</span><span class="font-bold text-gray-700" x-text="`${med.time} ${med.timing ? med.timing : ''}`"></span></div>
+                            </div>
+                        </div>
+                    </template>
+                    
+                    <button @click="openInteractionPage()" class="w-full h-16 border-2 border-sky-200 text-sky-500 bg-white rounded-3xl font-bold text-lg active:bg-sky-50 flex items-center justify-center space-x-2 shadow-sm mb-4 transition-all active:scale-95">
+                        <i data-lucide="shield-check" class="text-sky-400 w-5 h-5"></i> <span>合用服药冲突提醒</span>
+                    </button>
+
+                    <button @click="isEditing = false; showNewMedBanner = false; currentPage = 'med_add'" class="w-full h-20 border-2 border-dashed border-sky-200 text-sky-400 rounded-3xl font-bold text-lg active:bg-sky-50 flex items-center justify-center space-x-2">
+                        <i data-lucide="plus"></i> <span>添加新药品</span>
+                    </button>
+
+                    <!-- 统一标准免责声明底部 -->
+                    <div class="pt-4">
+                        <div class="p-4 bg-gray-100 rounded-2xl text-[10px] text-gray-400 font-medium leading-relaxed border border-gray-200" x-text="disclaimerText"></div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 设置计划/编辑计划 -->
+        <template x-if="currentPage === 'med_add'">
+            <div class="h-full w-full flex flex-col bg-white text-left font-sans">
+                <div class="px-6 pt-12 pb-4 flex items-center justify-between bg-white border-b sticky top-0 z-30 shadow-sm text-left">
+                    <button @click="cancelMedAdd()" class="flex items-center text-sky-400 active:opacity-50"><i data-lucide="chevron-left" class="w-6 h-6 stroke-[3]"></i><span class="font-bold text-lg ml-1">取消</span></button>
+                    <h2 class="font-bold text-lg flex-1 text-center text-gray-800" x-text="isEditing ? '编辑用药计划' : '设置计划'"></h2>
+                    <div class="w-10"></div>
+                </div>
+                <div class="flex-1 overflow-y-auto px-8 pt-6 space-y-6 pb-10 no-scrollbar text-left">
+                    
+                    <!-- 黄色安全保护横幅 -->
+                    <div x-show="showNewMedBanner" class="p-4 bg-yellow-50 border-2 border-yellow-200 text-yellow-800 rounded-2xl text-xs font-bold leading-relaxed mb-4 flex items-start space-x-2">
+                        <i data-lucide="alert-triangle" class="w-5 h-5 shrink-0 text-yellow-600 mt-0.5"></i>
+                        <span>⚠️ 检测到新药入库。为了您的用药安全，请根据您手边的<strong>医生纸质处方</strong>或<strong>药盒说明书</strong>，手动设置每次服药的剂量 and 服药时刻。本助手不提供剂量建议。</span>
+                    </div>
+
+                    <div class="text-left">
+                        <label class="text-xs text-gray-400 font-bold uppercase tracking-widest text-left">药品全称</label>
+                        <input x-model="newMedData.name" placeholder="例如：阿司匹林肠溶片" class="w-full text-2xl font-bold border-b-2 border-gray-100 pb-2 focus:border-sky-400 outline-none mt-2 text-left text-gray-800"/>
+                    </div>
+                    
+                    <!-- 极其紧凑的自适应双列，杜绝 $375px 下字幅溢出重合 -->
+                    <div class="grid grid-cols-2 gap-4 text-left">
+                        <div class="text-left flex flex-col">
+                            <label class="text-xs font-bold text-gray-400 mb-1.5 block">每次剂量</label>
+                            <div class="flex items-center space-x-1.5">
+                                <select x-model="newMedData.dosage" class="w-[60%] h-12 bg-gray-50 rounded-xl px-2 font-bold outline-none border-none shadow-sm text-gray-800 text-xs">
+                                    <option value="">剂量</option>
+                                    <option value="0.5">0.5</option>
+                                    <option value="1">1</option>
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                </select>
+                                <select x-model="newMedData.unit" class="w-[40%] h-12 bg-gray-50 rounded-xl px-1 font-bold outline-none border-none shadow-sm text-gray-800 text-xs">
+                                    <option>片</option>
+                                    <option>粒</option>
+                                    <option>袋</option>
+                                    <option>颗</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="text-left flex flex-col">
+                            <label class="text-[11px] font-bold text-gray-400 mb-1.5 block truncate">当前药箱库存 (<span x-text="newMedData.unit"></span>)</label>
+                            <input type="number" x-model="newMedData.stock" placeholder="总数量" class="w-full h-12 bg-gray-50 rounded-xl px-3 font-bold outline-none border-none shadow-sm text-xs text-gray-800"/>
+                        </div>
+                    </div>
+
+                    <!-- ------------------ 【修正：删除混淆不清的默认“时机”可选项（针对图二）】 ------------------ -->
+                    <div class="grid grid-cols-2 gap-4 text-left">
+                        <div class="text-left flex flex-col">
+                            <label class="text-xs font-bold text-gray-400 mb-1.5 block">每日服用频次</label>
+                            <select x-model="newMedData.freq" class="w-full h-12 bg-gray-50 rounded-xl px-3 font-bold outline-none border-none shadow-sm text-xs text-gray-800">
+                                <option value="">频次</option>
+                                <option value="1">1次/天</option>
+                                <option value="2">2次/天</option>
+                                <option value="3">3次/天</option>
+                            </select>
+                        </div>
+                        <div class="text-left flex flex-col">
+                            <label class="text-xs font-bold text-gray-400 mb-1.5 block">餐前/餐后</label>
+                            <select x-model="newMedData.timing" class="w-full h-12 bg-gray-50 rounded-xl px-3 font-bold outline-none border-none shadow-sm text-xs text-gray-800">
+                                <option value="">请选择餐前/餐后</option>
+                                <option value="饭前服用">饭前(空腹)服用</option>
+                                <option value="随餐服用">随餐(饭中)服用</option>
+                                <option value="饭后服用">饭后服用</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="text-left">
+                        <label class="text-xs font-bold text-gray-400 mb-2 block text-left">提醒服用时刻</label>
+                        <div class="relative text-left">
+                            <input type="time" x-model="newMedData.time" class="w-full h-12 bg-gray-50 rounded-xl px-4 font-bold outline-none border-none shadow-sm text-left text-gray-800"/>
+                            <i data-lucide="clock" class="absolute right-3 top-4 text-gray-300 pointer-events-none w-4 h-4"></i>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 text-left">
+                        <label class="text-xs font-bold text-gray-400 mb-1 block text-left">服用计划时长 (天)</label>
+                        <input type="number" x-ref="totalDaysInput" x-model="newMedData.totalDays" :readonly="durationMode !== 'custom'" class="w-full h-12 bg-gray-50 rounded-xl px-4 font-bold outline-none border-none shadow-sm mb-2 text-left text-gray-800" placeholder="请输入服用总天数"/>
+                        
+                        <!-- ------------------ 【增量：高保真引入自定义服药计划天数支持（针对图一）】 ------------------ -->
+                        <div class="flex gap-2 w-full text-left font-semibold">
+                            <template x-for="d in [7, 14, 30]">
+                                <button @click="newMedData.totalDays = d.toString(); durationMode = d.toString()" :class="durationMode === d.toString() ? 'bg-sky-400 text-white shadow-md' : 'bg-gray-100 text-gray-400 active:bg-gray-200'" class="flex-1 py-3 rounded-xl text-xs transition-all animate-fade-in" x-text="`${d}天`"></button>
+                            </template>
+                            <button @click="newMedData.totalDays = '90'; durationMode = '90'" :class="durationMode === '90' ? 'bg-sky-400 text-white shadow-md' : 'bg-gray-100 text-gray-400 active:bg-gray-200'" class="flex-1 py-3 rounded-xl text-xs transition-all">长期</button>
+                            <!-- 自定义模式 -->
+                            <button @click="durationMode = 'custom'; newMedData.totalDays = ''; $nextTick(() => $refs.totalDaysInput.focus())" :class="durationMode === 'custom' ? 'bg-sky-400 text-white shadow-md' : 'bg-gray-100 text-gray-400 active:bg-gray-200'" class="flex-1 py-3 rounded-xl text-xs transition-all">自定义</button>
+                        </div>
+                    </div>
+                    
+                    <template x-if="isEditing">
+                        <button @click="saveEditMed()" class="w-full h-16 bg-sky-400 text-white rounded-3xl font-bold text-xl shadow-lg active:scale-95 transition-all mt-6">保存用药计划修改</button>
+                    </template>
+                    <template x-if="!isEditing">
+                        <button @click="addMedPlan()" class="w-full h-16 bg-emerald-50 text-emerald-500 text-white rounded-3xl font-bold text-xl shadow-lg active:scale-95 transition-all mt-6">开启用药计划</button>
+                    </template>
+
+                    <!-- 统一标准免责声明底部 -->
+                    <div class="pt-4">
+                        <div class="p-4 bg-gray-100 rounded-2xl text-[10px] text-gray-400 font-medium leading-relaxed border border-gray-200" x-text="disclaimerText"></div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 扫码 -->
+        <template x-if="currentPage === 'camera'">
+            <div class="h-full w-full bg-black flex flex-col text-white text-left">
+                <div class="flex-1 flex flex-col items-center justify-center px-10 pb-20">
+                    <div class="w-full aspect-[4/5] border-2 border-white/30 rounded-[40px] relative overflow-hidden">
+                        <div class="absolute inset-0 bg-gradient-to-b from-transparent via-sky-400/20 to-transparent animate-scan" style="height: 50%;"></div>
+                        <div class="absolute inset-0 flex items-center justify-center opacity-20"><i data-lucide="scan" class="w-24 h-24"></i></div>
+                    </div>
+                    <p class="mt-8 text-xl font-bold tracking-widest uppercase text-center">对准药盒识别</p>
+                </div>
+                <div class="h-[140px] bg-neutral-900 rounded-t-[40px] flex items-center justify-between px-10 pb-8 text-left">
+                    <button @click="currentPage = 'home'" class="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center"><i data-lucide="x"></i></button>
+                    <button @click="triggerOcr()" class="w-20 h-20 bg-white rounded-full p-1 shadow-2xl active:scale-95"><div class="w-full h-full rounded-full border-4 border-neutral-800"></div></button>
+                    
+                    <!-- 从相册导入功能：相册授权系统仿真逻辑 -->
+                    <button @click="executeWithGalleryPermission(() => { triggerOcr() })" class="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center active:scale-90"><i data-lucide="image"></i></button>
+                </div>
+            </div>
+        </template>
+
+        <!-- 识别结果 (camera_result) -->
+        <template x-if="currentPage === 'camera_result'">
+            <div class="h-full w-full bg-white flex flex-col items-center px-10 pt-16 text-center overflow-y-auto">
+                <div class="w-20 h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mb-6 shrink-0"><i data-lucide="check" class="w-10 h-10"></i></div>
+                <h2 class="text-3xl font-black mb-4 shrink-0">文字识别成功</h2>
+                <div class="w-full p-6 bg-gray-50 rounded-3xl text-left border border-gray-100 text-left space-y-4">
+                    <h4 class="font-bold text-xl text-gray-800">阿司匹林肠溶片</h4>
+                    <div class="text-gray-500 text-sm leading-relaxed font-medium">
+                        <span class="text-sky-500 font-bold block mb-1">药盒说明药理摘录：</span>
+                        本品为肠溶包衣片，用于抗血栓及降低心脑血管疾病发生风险记录。请严格遵循您的线下主治医师填写的具体用药方案。请以医生医嘱为准。
+                    </div>
+                </div>
+
+                <div class="w-full mt-6 space-y-4 shrink-0">
+                    <button @click="confirmOcrResult()" class="w-full h-16 bg-sky-400 text-white rounded-3xl font-bold text-lg shadow-lg flex items-center justify-center space-x-2 active:scale-95">
+                        <i data-lucide="plus"></i> <span>确认并导入计划详情</span>
+                    </button>
+                    <button @click="currentPage = 'camera'" class="text-gray-400 font-bold active:opacity-50 text-sm block mx-auto">重新拍摄药盒</button>
+                </div>
+
+                <!-- 统一免责声明 -->
+                <div class="w-full mt-6 pb-8">
+                    <div class="p-4 bg-gray-100 rounded-2xl text-[10px] text-gray-400 font-medium leading-relaxed border border-gray-200" x-text="disclaimerText"></div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 本周用药摘要 报告页面（已彻底剔除伪造的传感器血压血糖体征读取，图五重构完结） -->
+        <template x-if="currentPage === 'report'">
+            <div class="h-full w-full flex flex-col bg-gray-50 text-left font-sans">
+                <div class="px-6 pt-12 pb-4 flex items-center justify-between bg-white border-b sticky top-0 z-30 shadow-sm text-left">
+                    <button @click="currentPage = 'home'" class="flex items-center text-sky-400 active:opacity-50"><i data-lucide="chevron-left" class="w-6 h-6 stroke-[3]"></i><span class="font-bold text-lg ml-1">返回</span></button>
+                    <h2 class="font-bold text-lg flex-1 text-center text-gray-800">本周用药摘要</h2>
+                    <div class="w-10"></div>
+                </div>
+                <div class="flex-1 overflow-y-auto px-6 py-6 space-y-6 pb-20 text-left">
+                    <button @click="triggerToast('准备播报中...')" class="w-full bg-sky-400 text-white py-5 rounded-[32px] shadow-lg flex items-center justify-center space-x-3 active:scale-95">
+                        <i data-lucide="volume-2"></i>
+                        <span class="font-bold text-lg">听取用药记录总结</span>
+                    </button>
+                    
+                    <!-- ------------------ 【重构：移除伪造体征数值，改造成基于本地客观打卡的行为指标看板（彻底闭环图五痛点）】 ------------------ -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm text-left">
+                            <div class="flex items-center space-x-2 text-sky-500 mb-2"><i data-lucide="calendar" class="w-4 h-4"></i><span class="font-bold text-[10px] uppercase">连续服药登记</span></div>
+                            <div class="font-black text-2xl text-gray-800">2 天</div>
+                            <span class="text-emerald-500 text-[10px] font-bold">● 记录保持中</span>
+                        </div>
+                        <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm text-left animate-fade-in">
+                            <div class="flex items-center space-x-2 text-red-500 mb-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-red-500"></i><span class="font-bold text-[10px] uppercase">本周漏服统计</span></div>
+                            <div class="font-black text-2xl text-gray-800" x-text="missedLog.length + ' 次'"></div>
+                            <span class="text-gray-400 text-[10px] font-bold">● 仅供客观打卡事实登记</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 服药完成率卡片 -->
+                    <div class="bg-white rounded-3xl p-6 shadow-sm text-left" x-data="{ get stats() { return getCompletionRate(); } }">
+                        <h3 class="font-bold text-gray-800 mb-4 uppercase text-xs tracking-widest text-left">今日服药打卡记录率</h3>
+                        <div class="grid grid-cols-3 gap-2 text-center border-b border-gray-100 pb-4">
+                            <div>
+                                <div class="text-2xl font-black text-gray-800" x-text="stats.total"></div>
+                                <div class="text-[10px] text-gray-400 font-bold mt-1">今日应打卡</div>
+                            </div>
+                            <div>
+                                <div class="text-2xl font-black text-gray-800" x-text="stats.completed"></div>
+                                <div class="text-[10px] text-gray-400 font-bold mt-1">今天已打卡</div>
+                            </div>
+                            <div>
+                                <div class="text-2xl font-black" 
+                                     :class="stats.percentage === 100 ? 'text-emerald-500' : (stats.percentage >= 50 ? 'text-yellow-500' : 'text-red-500')"
+                                     x-text="stats.percentage + '%'"></div>
+                                <div class="text-[10px] text-gray-400 font-bold mt-1">打卡进度</div>
+                            </div>
+                        </div>
+                        <div class="mt-3 text-center text-sm font-black">
+                            <div x-show="stats.percentage === 100" class="text-emerald-500 flex items-center justify-center space-x-1">
+                                <span>✅ 今日全部按时完成服药登记</span>
+                            </div>
+                            <div x-show="stats.percentage >= 50 && stats.percentage < 100" class="text-yellow-500 flex items-center justify-center space-x-1">
+                                <span x-text="'继续加油，还有 ' + (stats.total - stats.completed) + ' 次未按时打卡'"></span>
+                            </div>
+                            <div x-show="stats.percentage < 50" class="text-red-500 flex items-center justify-center space-x-1">
+                                <span>⚠️ 今日服药登记完成率偏低</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-3xl p-6 shadow-sm text-left">
+                       <h3 class="font-bold text-gray-800 mb-4 uppercase text-xs tracking-widest text-left">近7日打卡历史数据</h3>
+                       <div class="h-32 w-full bg-sky-50 rounded-2xl flex items-end justify-between px-4 py-2">
+                            <template x-for="h in [40, 60, 55, 80, 70, 90, 85]">
+                                <div class="w-4 bg-sky-400 rounded-t-lg transition-all duration-1000" :style="`height: ${h}%`"></div>
+                            </template>
+                       </div>
+                       <p class="text-[10px] text-gray-400 font-semibold mt-3">说明：以上为长辈在助手进行自助用药打卡的行为事实记录，仅用做日常辅助参考。</p>
+                    </div>
+
+                    <div class="bg-emerald-50 p-6 rounded-3xl border border-emerald-100 text-left">
+                        <h3 class="font-bold text-emerald-700 flex items-center mb-3 text-left"><i data-lucide="sparkles" class="mr-2 w-5 h-5"></i> 常规生活健康指引</h3>
+                        <ul class="space-y-4 text-sm font-semibold text-emerald-900/80 text-left">
+                            <li class="flex items-start text-left"><span class="mr-2">🍎</span> 保持膳食均衡，补充新鲜果蔬</li>
+                            <li class="flex items-start text-left"><span class="mr-2">🚶</span> 饭后建议进行 10 分钟平缓散步</li>
+                            <li class="flex items-start text-left"><span class="mr-2">💧</span> 每日坚持足量水分补充</li>
+                        </ul>
+                    </div>
+
+                    <!-- 统一标准免责声明底部 -->
+                    <div class="pt-4">
+                        <div class="p-4 bg-gray-100 rounded-2xl text-[10px] text-gray-400 font-medium leading-relaxed border border-gray-200" x-text="disclaimerText"></div>
+                    </div>
+
+                    <div class="pt-4 flex justify-center pb-10">
+                        <button @click="triggerToast('正在导出用药账单...')" class="flex items-center space-x-2 text-sky-400 font-bold text-xs bg-white px-6 py-3 rounded-full border border-sky-50 shadow-sm active:scale-95 transition-all text-center">
+                            <i data-lucide="arrow-down-to-line" class="w-4 h-4"></i><span>导出用药登记明细表</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 智能分析中 -->
+        <template x-if="currentPage === 'sync'">
+            <div class="h-full w-full bg-white flex flex-col items-center justify-center p-10 text-center">
+                <div class="relative flex items-center justify-center shrink-0 aspect-square w-[130px] h-[130px]">
+                    <div class="absolute rounded-full animate-pulse blur-[20px] opacity-40 bg-blue-300 w-full h-full"></div>
+                    <div class="w-full h-full rounded-full relative shadow-md overflow-hidden" style="background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #B3E5FC 40%, #4FC3F7 100%)"></div>
+                </div>
+                <h2 class="mt-10 font-bold text-xl animate-pulse text-sky-500">正在整理您的登记摘要...</h2>
+                <p class="mt-2 text-gray-400">正在加载客观用药数据表格</p>
+            </div>
+        </template>
+
+        <!-- ------------------ 【健康管家对话双模打字输入重构（针对图三，解决一进来无法打卡与对话问题）】 ------------------ -->
+        <template x-if="currentPage === 'chat'">
+            <div class="h-full w-full flex flex-col bg-gray-50 text-left">
+                <!-- 头部 -->
+                <div class="px-6 pt-12 pb-4 flex items-center justify-between bg-white border-b sticky top-0 z-30 shadow-sm text-left font-sans">
+                    <button @click="currentPage = 'home'" class="flex items-center text-sky-400 active:opacity-50"><i data-lucide="chevron-left" class="w-6 h-6 stroke-[3]"></i><span class="font-bold text-lg ml-1">返回</span></button>
+                    <h2 class="font-bold text-lg flex-1 text-center text-gray-800">健康管家</h2>
+                    <div class="w-10"></div>
+                </div>
+
+                <!-- 消息滚动区 -->
+                <div id="chat-scroll-area" class="flex-1 overflow-y-auto px-6 py-6 space-y-6 text-left font-sans">
+                    <template x-for="msg in chatMessages" :key="msg.id">
+                        <div>
+                            <!-- AI 消息 -->
+                            <template x-if="msg.sender === 'ai'">
+                                <div class="flex items-start space-x-3 mb-4 animate-fade-in text-left">
+                                    <div class="w-10 h-10 rounded-full shrink-0 relative overflow-hidden flex items-center justify-center shadow-md bg-sky-200">
+                                        <div class="absolute rounded-full animate-pulse blur-[5px] opacity-40 bg-blue-300 w-full h-full"></div>
+                                        <div class="w-7 h-7 rounded-full relative shadow-sm" style="background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #B3E5FC 40%, #4FC3F7 100%)"></div>
+                                    </div>
+                                    <div class="bg-white p-4 rounded-3xl rounded-tl-none shadow-sm border border-gray-100 max-w-[80%] relative text-base font-bold text-gray-800 leading-relaxed whitespace-pre-line text-left font-semibold">
+                                        <span x-text="msg.text"></span>
+                                        <div class="absolute -left-2 top-0 w-4 h-4 bg-white border-l border-t border-gray-100 rotate-[-45deg]"></div>
+                                        
+                                        <!-- AI 生成提示性免责尾缀 -->
+                                        <div class="text-[9px] text-gray-400 mt-2 text-right border-t border-gray-100/50 pt-1 font-semibold select-none leading-none">
+                                            *AI辅助生活指引，仅供参考，请遵循医嘱
+                                        </div>
+
+                                        <!-- 去填写不舒服按钮 -->
+                                        <div x-show="msg.showLink" class="mt-4">
+                                            <button @click="openAdverseReport()" class="py-2.5 px-4 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold text-sm flex items-center space-x-2 shadow-md animate-bounce">
+                                                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                                                <span>去登记身体不适</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- 用户消息 -->
+                            <template x-if="msg.sender === 'user'">
+                                <div class="flex items-start justify-end space-x-3 mb-4 animate-fade-in text-right">
+                                    <div class="bg-sky-400 text-white p-4 rounded-3xl rounded-tr-none shadow-sm max-w-[80%] relative text-base font-bold leading-relaxed text-left font-semibold">
+                                        <span x-text="msg.text"></span>
+                                        <div class="absolute -right-2 top-0 w-4 h-4 bg-sky-400 rotate-[45deg]"></div>
+                                    </div>
+                                    <div class="w-10 h-10 rounded-full shrink-0 bg-sky-100 flex items-center justify-center text-sky-500 shadow-md">
+                                        <i data-lucide="user" class="w-5 h-5"></i>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- 双模即时输入控制底座 -->
+                <div class="p-4 bg-white border-t space-y-4 shrink-0 font-sans">
+                    <!-- 快捷辅助 -->
+                    <div class="flex flex-wrap gap-2 justify-center shrink-0">
+                        <button @click="sendQuickMessage('medToday')" class="bg-sky-50 border-2 border-sky-100 text-sky-500 font-bold px-4 py-2 rounded-full text-xs shadow-sm active:bg-sky-100 transition-all">今天怎么吃药？</button>
+                        <button @click="sendQuickMessage('taboo')" class="bg-orange-50 border-2 border-orange-100 text-orange-600 font-bold px-4 py-2 rounded-full text-xs shadow-sm active:bg-orange-100 transition-all">查查药禁忌</button>
+                        <button @click="sendQuickMessage('uncomfortable')" class="bg-red-50 border-2 border-red-100 text-red-500 font-bold px-4 py-2 rounded-full text-xs shadow-sm active:bg-red-100 transition-all">感觉不舒服</button>
+                    </div>
+
+                    <!-- 打字键盘即时输入框 + 话筒快捷双模排布（一进来即可对话） -->
+                    <div class="space-y-2">
+                        <div class="text-[10px] text-gray-400 font-bold flex items-center justify-center space-x-1">
+                            <i data-lucide="message-square" class="w-3 h-3 text-sky-400"></i>
+                            <span>您可直接打字，或点击话筒录音</span>
+                        </div>
+                        <div class="flex items-center space-x-2 pb-6">
+                            <!-- 即时打字输入区 -->
+                            <div class="flex-1 relative flex items-center">
+                                <input type="text" 
+                                       x-model="chatInputText" 
+                                       @keydown.enter="sendTextMessage()" 
+                                       placeholder="点击这里输入文字对话问询..." 
+                                       class="w-full h-12 bg-gray-50 border border-gray-100 focus:border-sky-400 rounded-2xl pl-4 pr-10 text-xs font-bold text-gray-800 outline-none shadow-inner text-left"/>
+                                
+                                <button x-show="chatInputText" @click="chatInputText = ''" class="absolute right-3 text-gray-400 hover:text-gray-600">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <!-- 发送纸飞机按钮 -->
+                            <button @click="sendTextMessage()" 
+                                    :disabled="!chatInputText.trim()"
+                                    :class="chatInputText.trim() ? 'bg-sky-400 text-white' : 'bg-gray-100 text-gray-400'"
+                                    class="w-11 h-11 rounded-2xl flex items-center justify-center shadow-md active:scale-90 transition-all shrink-0">
+                                <i data-lucide="send" class="w-4 h-4"></i>
+                            </button>
+
+                            <!-- 语音输入 -->
+                            <button @click="executeWithMicPermission(() => { chatMessages.push({ id: Date.now(), sender: 'user', text: '🎤 [语音输入中...]' }); setTimeout(() => { chatMessages[chatMessages.length-1].text = '我今天的药都吃了吗？'; sendQuickMessage('medToday'); }, 1200); scrollToBottom(); })" title="语音提问" class="w-11 h-11 bg-sky-50 text-sky-500 rounded-2xl flex items-center justify-center shadow-sm hover:bg-sky-100 active:scale-90 transition-all shrink-0">
+                                <i data-lucide="mic" class="w-4 h-4"></i>
+                            </button>
+                            
+                            <button @click="executeWithCameraPermission(() => { currentPage = 'camera' })" class="w-11 h-11 bg-orange-400 hover:bg-orange-500 rounded-2xl flex items-center justify-center shadow-lg active:scale-90 transition-all text-white shrink-0">
+                                <i data-lucide="camera" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 提醒中心 -->
+        <template x-if="currentPage === 'notifications'">
+            <div class="h-full w-full bg-gray-50 flex flex-col text-left font-sans">
+                <!-- 头部导航 -->
+                <div class="px-6 pt-12 pb-4 flex items-center justify-between bg-white border-b sticky top-0 z-30 shadow-sm text-left">
+                    <button @click="currentPage = 'home'" class="flex items-center text-sky-400 active:opacity-50"><i data-lucide="chevron-left" class="w-6 h-6 stroke-[3]"></i><span class="font-bold text-lg ml-1">返回</span></button>
+                    <h2 class="font-bold text-lg flex-1 text-center text-gray-800">提醒中心</h2>
+                    <button @click="markAllNotificationsRead()" class="text-xs font-bold text-sky-500 hover:text-sky-600 active:opacity-50 transition-all">全部已读</button>
+                </div>
+
+                <!-- 消息动态渲染列表 -->
+                <div class="flex-1 p-6 space-y-4 overflow-y-auto text-left font-medium">
+                    <template x-for="n in notifications" :key="n.id">
+                        <div :class="n.status === '异常警报' ? 'border-l-4 border-l-red-500 bg-red-50/20' : (n.status === '已打卡' ? 'border-l-4 border-l-emerald-400 bg-emerald-50/10' : 'bg-white')" 
+                             class="p-5 rounded-3xl shadow-sm border border-gray-100 text-left transition-all relative">
+                            
+                            <div class="flex justify-between items-center mb-2">
+                                <div class="flex items-center space-x-1.5">
+                                    <span x-show="n.status === '新消息'" class="w-2 h-2 bg-sky-400 rounded-full"></span>
+                                    <span x-show="n.status === '异常警报'" class="w-2 h-2 bg-red-500 rounded-full animate-ping"></span>
+                                    <span :class="n.status === '异常警报' ? 'text-red-500 font-black' : (n.status === '已打卡' ? 'text-emerald-600 font-bold' : 'text-sky-500 font-bold')" class="text-sm" x-text="n.title"></span>
+                                </div>
+                                <span class="text-gray-400 text-xs font-bold" x-text="n.time"></span>
+                            </div>
+                            
+                            <p :class="n.status === '异常警报' ? 'text-red-900 font-bold' : 'text-gray-800 font-medium'" class="text-sm mb-3 leading-relaxed text-left" x-text="n.content"></p>
+                            
+                            <!-- 标签指示器 -->
+                            <span :class="n.status === '异常警报' ? 'bg-red-100 text-red-600 border border-red-200' : (n.status === '已打卡' ? 'bg-emerald-50 text-emerald-600' : (n.status === '新消息' ? 'bg-sky-50 text-sky-500' : 'bg-gray-100 text-gray-400'))" 
+                                  class="text-[10px] px-2 py-0.5 rounded-full font-bold" x-text="n.status"></span>
+                        </div>
+                    </template>
+                    
+                    <template x-if="notifications.length === 0">
+                        <div class="py-16 text-center text-gray-300 font-bold">暂无提醒消息</div>
+                    </template>
+
+                    <!-- 统一标准免责声明底部 -->
+                    <div class="pt-4">
+                        <div class="p-4 bg-gray-100 rounded-2xl text-[10px] text-gray-400 font-medium leading-relaxed border border-gray-200" x-text="disclaimerText"></div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 用药不适上报页面 -->
+        <template x-if="currentPage === 'adverse_report'">
+            <div class="h-full w-full bg-white flex flex-col text-left font-sans">
+                <!-- 头部导航 -->
+                <div class="px-6 pt-12 pb-4 flex items-center justify-between bg-white border-b sticky top-0 z-30 shadow-sm text-left">
+                    <button @click="currentPage = 'home'" class="flex items-center text-sky-400 active:opacity-50">
+                        <i data-lucide="chevron-left" class="w-6 h-6 stroke-[3]"></i>
+                        <span class="font-bold text-lg ml-1">返回</span>
+                    </button>
+                    <h2 class="font-bold text-lg flex-1 text-center text-gray-800">登记不适症状</h2>
+                    <div class="w-10"></div>
+                </div>
+
+                <!-- 表单正文 -->
+                <div class="flex-1 overflow-y-auto px-8 pt-6 space-y-6 pb-12 text-left">
+                    
+                    <!-- 步骤一：选择关联药品 -->
+                    <div class="text-left">
+                        <label class="text-xs text-gray-400 font-bold uppercase tracking-widest block mb-2">第一步：选择相关药品（选填）</label>
+                        <div class="flex flex-col gap-2 font-semibold">
+                            <template x-if="meds.length > 0">
+                                <div class="flex flex-col gap-2">
+                                    <template x-for="med in meds" :key="med.id">
+                                        <button @click="adverseReportData.medId = med.id"
+                                                :class="adverseReportData.medId == med.id ? 'border-orange-500 bg-orange-50 text-orange-600 font-bold' : 'border-gray-100 text-gray-600'"
+                                                class="w-full text-left p-4 rounded-2xl border-2 transition-all flex justify-between items-center active:scale-98">
+                                            <span x-text="med.name"></span>
+                                            <i data-lucide="check" x-show="adverseReportData.medId == med.id" class="text-orange-500 w-4 h-4"></i>
+                                        </button>
+                                    </template>
+                                </div>
+                            </template>
+                            <button @click="adverseReportData.medId = 'general'"
+                                    :class="adverseReportData.medId == 'general' ? 'border-orange-500 bg-orange-50 text-orange-600 font-bold' : 'border-gray-100 text-gray-600'"
+                                    class="w-full text-left p-4 rounded-2xl border-2 transition-all flex justify-between items-center active:scale-98">
+                                <span>常规用药/其他未在药箱药品</span>
+                                <i data-lucide="check" x-show="adverseReportData.medId == 'general'" class="text-orange-500 w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 步骤二：选择不适症状 -->
+                    <div class="text-left">
+                        <label class="text-xs text-gray-400 font-bold uppercase tracking-widest block mb-2">第二步：勾选发生的不适表现 (多选)</label>
+                        <!-- 不适症状标签深度丰富并采用弹性流式布局 (针对图四：支持多选与防呆) -->
+                        <div class="flex flex-wrap gap-2 font-bold">
+                            <template x-for="sym in symptomsList" :key="sym">
+                                <button @click="toggleSymptom(sym)"
+                                        :class="adverseReportData.symptoms.includes(sym) ? 'border-red-400 bg-red-50 text-red-500 font-bold shadow-sm' : 'border-gray-100 bg-gray-50/50 text-gray-600'"
+                                        class="px-4 py-2.5 rounded-xl border border-gray-100 text-sm transition-all active:scale-95 shrink-0"
+                                        x-text="sym">
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- 步骤三：不适发生的时间 -->
+                    <div class="text-left">
+                        <label class="text-xs text-gray-400 font-bold uppercase tracking-widest block mb-2">第三步：选择发生时刻</label>
+                        <div class="relative text-left">
+                            <input type="time" x-model="adverseReportData.time" 
+                                   class="w-full h-12 bg-gray-50 rounded-xl px-4 font-bold outline-none border-none shadow-sm text-left text-gray-800 focus:ring-2 focus:ring-orange-300"/>
+                            <i data-lucide="clock" class="absolute right-4 top-3.5 text-gray-400 pointer-events-none w-5 h-5"></i>
+                        </div>
+                    </div>
+
+                    <!-- 提交上报按钮（降级：仅归档不适事实，禁止给出症状病因的医疗论断） -->
+                    <div class="pt-2 text-left">
+                        <button @click="submitAdverseReport()" 
+                                class="w-full h-16 bg-emerald-500 text-white rounded-3xl font-bold text-xl shadow-lg hover:bg-emerald-600 active:scale-95 transition-all flex items-center justify-center space-x-2">
+                            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                            <span>确认提交登记</span>
+                        </button>
+                        <p class="text-center text-[10px] text-gray-400 font-semibold mt-3 flex items-center justify-center">
+                            <i data-lucide="shield" class="w-3.5 h-3.5 mr-1 text-emerald-500"></i>
+                            <span x-text="guardianBound ? '已绑定守护人，提交后数据将实时提供给子女查看' : '未绑定守护人，提交后仅保存在本地提醒中心'"></span>
+                        </p>
+                    </div>
+
+                    <!-- 统一标准免责声明底部 -->
+                    <div class="pt-4">
+                        <div class="p-4 bg-gray-100 rounded-2xl text-[10px] text-gray-400 font-medium leading-relaxed border border-gray-200" x-text="disclaimerText"></div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 多药合用服药提醒 -->
+        <template x-if="currentPage === 'drug_interaction'">
+            <div class="h-full w-full bg-white flex flex-col text-left font-sans">
+                <!-- 头部导航 -->
+                <div class="px-6 pt-12 pb-4 flex items-center justify-between bg-white border-b sticky top-0 z-30 shadow-sm text-left">
+                    <button @click="currentPage = 'med_mgmt'" class="flex items-center text-sky-400 active:opacity-50">
+                        <i data-lucide="chevron-left" class="w-6 h-6 stroke-[3]"></i>
+                        <span class="font-bold text-lg ml-1">返回</span>
+                    </button>
+                    <h2 class="font-bold text-lg flex-1 text-center text-gray-800">多药合用提醒</h2>
+                    <div class="w-10"></div>
+                </div>
+
+                <!-- 核心表单 -->
+                <div class="flex-1 overflow-y-auto px-8 pt-6 space-y-6 pb-12 text-left">
+                    <div class="text-left">
+                        <span class="text-xs text-gray-400 font-bold uppercase tracking-widest block mb-1">多选合用药品</span>
+                        <p class="text-sm text-gray-400 font-medium">请选择您打算同时服用的药品</p>
+                    </div>
+
+                    <div class="space-y-3 font-semibold">
+                        <template x-for="med in meds" :key="med.id">
+                            <button @click="toggleMedForCheck(med.id)"
+                                    :class="selectedMedsForCheck.includes(med.id) ? 'border-sky-400 bg-sky-50 text-sky-600 font-bold shadow-sm' : 'border-gray-100 text-gray-600'"
+                                    class="w-full text-left p-4 rounded-2xl border-2 transition-all flex justify-between items-center active:scale-98">
+                                <div class="flex-1 min-w-0">
+                                    <span class="text-lg font-bold block truncate" x-text="med.name"></span>
+                                    <span class="text-xs opacity-75 block mt-0.5" x-text="`单次服量: 每次 ${med.dosage} ${med.unit} · 每日 ${med.freq} 次`"></span>
+                                </div>
+                                <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ml-3"
+                                     :class="selectedMedsForCheck.includes(med.id) ? 'border-sky-400 bg-sky-400 text-white' : 'border-gray-300 bg-white'">
+                                    <i data-lucide="check" class="w-4 h-4 stroke-[3]" x-show="selectedMedsForCheck.includes(med.id)"></i>
+                                </div>
+                            </button>
+                        </template>
+                    </div>
+
+                    <div class="pt-2">
+                        <button @click="runInteractionCheck()" 
+                                class="w-full h-16 bg-sky-400 text-white rounded-3xl font-bold text-xl shadow-lg active:scale-95 transition-all flex items-center justify-center space-x-2">
+                            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+                            <span>查看合用服药提醒</span>
+                        </button>
+                    </div>
+
+                    <!-- 动态高保真合规事项排查结果呈现区 (针对图三：纯行为与服药时机管理，绝对排除AI配伍诊断) -->
+                    <div x-show="showInteractionResult" x-transition class="bg-amber-50 border-2 border-amber-200 rounded-[28px] p-6 text-left space-y-4 shadow-md animate-fade-in">
+                        <div class="flex items-center space-x-2 text-amber-600 font-black">
+                            <i data-lucide="shield-alert" class="w-7 h-7 stroke-[2.5]"></i>
+                            <span class="text-lg">合用服药注意事项</span>
+                        </div>
+                        
+                        <!-- 动态渲染生活提醒条目 -->
+                        <div class="space-y-3">
+                            <template x-for="advice in getInteractionReminders()">
+                                <p class="text-amber-900 text-xs font-bold leading-relaxed border-b border-amber-100/50 pb-2 last:border-b-0" x-html="advice"></p>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- 统一标准免责声明底部 -->
+                    <div class="pt-4">
+                        <div class="p-4 bg-gray-100 rounded-2xl text-[10px] text-gray-400 font-medium leading-relaxed border border-gray-200" x-text="disclaimerText"></div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- 漏服处理 -->
+        <div x-show="showMissedDrawer" x-transition x-cloak class="absolute inset-0 bg-black/60 z-50 flex flex-col justify-end text-left">
+            <div class="bg-white p-8 pb-12 rounded-t-[40px] shadow-2xl animate-bounce-in">
+                <div class="flex items-center space-x-3 mb-6">
+                    <div class="w-10 h-10 bg-red-50 rounded-lg flex items-center justify-center text-red-400">
+                        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                    </div>
+                    <span class="font-bold text-lg text-gray-800">补录漏服记录</span>
+                </div>
+                
+                <div class="mb-8" x-show="selectedMissedMed">
+                    <h3 class="text-2xl font-black text-gray-800 mb-2" x-text="selectedMissedMed ? selectedMissedMed.name : ''"></h3>
+                    <p class="text-gray-500 text-base leading-relaxed">
+                        登记的计划服药时间为：<span class="font-bold text-red-400" x-text="selectedMissedMed ? selectedMissedMed.time : ''"></span>。
+                    </p>
+                    <p class="text-gray-500 text-base leading-relaxed mt-1">
+                        当前系统模拟时间已是：<span class="font-bold text-sky-400" x-text="simulatedTime"></span>。
+                    </p>
+                    <div class="mt-4 p-4 bg-red-50/40 rounded-2xl border border-red-100 text-xs text-red-600 font-semibold leading-relaxed">
+                        ℹ️ 系统检测到登记时间已过：本功能仅提供漏服/补服事实行为打卡归档，不作为补服决策指南。关于是否补服药剂，请严格遵循医生医嘱或线下专业药师建议。
+                    </div>
+                </div>
+
+                <p class="text-center text-xs text-gray-400 font-medium mb-3">是否补服请遵照医嘱，本操作仅作行为记录</p>
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <button @click="remedyDose()" class="bg-sky-400 text-white h-14 rounded-2xl font-bold flex items-center justify-center space-x-2 active:scale-95 transition-all shadow-md">
+                        <i data-lucide="check-circle" class="w-5 h-5"></i>
+                        <span>记录已补服</span>
+                    </button>
+                    <button @click="skipDose()" class="bg-gray-100 text-gray-500 h-14 rounded-2xl font-bold flex items-center justify-center space-x-2 active:scale-95 transition-all">
+                        <i data-lucide="skip-forward" class="w-5 h-5"></i>
+                        <span>记录漏服跳过</span>
+                    </button>
+                </div>
+                
+                <div class="text-center text-gray-400 font-medium text-xs" x-text="disclaimerText"></div>
+            </div>
+        </div>
+
+        <!-- 摄像头/麦克风/相册访问权限系统模拟弹窗 -->
+        <!-- 摄像头授权系统弹窗 -->
+        <div x-show="showCameraPermissionModal" x-transition x-cloak class="absolute inset-0 bg-black/60 z-50 flex items-center justify-center px-6">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[310px] shadow-2xl text-center space-y-4 animate-fade-in">
+                <div class="w-16 h-16 bg-sky-50 text-sky-500 rounded-full flex items-center justify-center mx-auto shadow-inner">
+                    <i data-lucide="camera" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-lg font-black text-gray-800">“银龄守护”想访问您的摄像头</h3>
+                <p class="text-sm text-gray-500 leading-relaxed font-semibold">该权限仅用于拍摄药品包装盒进行OCR智能建档识别文字，绝不收集面部或私密环境隐私信息。</p>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <button @click="showCameraPermissionModal = false" class="py-3 bg-gray-50 hover:bg-gray-100 rounded-xl font-bold text-gray-400 text-sm">拒绝</button>
+                    <button @click="grantCamera()" class="py-3 bg-sky-400 text-white rounded-xl font-bold text-sm shadow-md active:scale-95">允许使用</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 麦克风授权系统弹窗 -->
+        <div x-show="showMicPermissionModal" x-transition x-cloak class="absolute inset-0 bg-black/60 z-50 flex items-center justify-center px-6">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[310px] shadow-2xl text-center space-y-4 animate-fade-in">
+                <div class="w-16 h-16 bg-sky-50 text-sky-500 rounded-full flex items-center justify-center mx-auto shadow-inner">
+                    <i data-lucide="mic" class="w-8 h-8 animate-pulse"></i>
+                </div>
+                <h3 class="text-lg font-black text-gray-800">“银龄守护”想使用您的麦克风</h3>
+                <p class="text-sm text-gray-500 leading-relaxed font-semibold">该权限仅用于长辈语音同管家交流、或通过语音快捷补充药盒库存量。</p>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <button @click="showMicPermissionModal = false" class="py-3 bg-gray-50 hover:bg-gray-100 rounded-xl font-bold text-gray-400 text-sm">拒绝</button>
+                    <button @click="grantMic()" class="py-3 bg-sky-400 text-white rounded-xl font-bold text-sm shadow-md active:scale-95">允许使用</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 模拟相册读取隐私提示 -->
+        <div x-show="showGalleryPermissionModal" x-transition x-cloak class="absolute inset-0 bg-black/60 z-50 flex items-center justify-center px-6">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[310px] shadow-2xl text-center space-y-4 animate-fade-in">
+                <!-- 模拟系统相册许可图标 (对应图一 image_8e5484.png) -->
+                <div class="w-16 h-16 bg-sky-50 text-sky-500 rounded-full flex items-center justify-center mx-auto shadow-inner">
+                    <i data-lucide="image" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-lg font-black text-gray-800">“银龄守护”想访问您的相册</h3>
+                <p class="text-sm text-gray-500 leading-relaxed font-semibold text-center">该权限仅用于长辈选择您预先拍摄好的药品包装照片、或药盒字样图片进行智能归档文字提取。</p>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <button @click="showGalleryPermissionModal = false" class="py-3 bg-gray-100 text-gray-500 rounded-xl font-bold text-sm active:scale-95">拒绝</button>
+                    <button @click="grantGallery()" class="py-3 bg-sky-400 text-white rounded-xl font-bold text-sm shadow-md active:scale-95">允许访问</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ------------------ 【合规模块增量：位置及IP归属地隐私授权弹窗（彻底闭合北京定位冲突）】 ------------------ -->
+        <div x-show="showLocationPermissionModal" x-transition x-cloak class="absolute inset-0 bg-black/60 z-50 flex items-center justify-center px-6">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[310px] shadow-2xl text-center space-y-4 animate-fade-in">
+                <div class="w-16 h-16 bg-sky-50 text-sky-500 rounded-full flex items-center justify-center mx-auto shadow-inner">
+                    <i data-lucide="map-pin" class="w-8 h-8 text-sky-400"></i>
+                </div>
+                <h3 class="text-lg font-black text-gray-800">想获取您当前所在城市</h3>
+                <p class="text-sm text-gray-500 leading-relaxed font-semibold text-center">我们仅获取您所在的大致城市名称，用于在首页展示天气和生活出行提醒，不追踪您的精确位置和行动轨迹。</p>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <button @click="refuseLocation()" class="py-3 bg-gray-50 hover:bg-gray-100 rounded-xl font-bold text-gray-400 text-sm active:scale-95">暂不授权</button>
+                    <button @click="grantLocation()" class="py-3 bg-sky-400 text-white rounded-xl font-bold text-sm shadow-md active:scale-95">授权同意</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 无障碍语音极速补药弹窗 -->
+        <div x-show="showVoiceModal" x-transition x-cloak class="absolute inset-0 bg-black/60 z-50 flex flex-col justify-end text-left">
+            <div class="bg-white p-8 pb-12 rounded-t-[40px] shadow-2xl animate-bounce-in">
+                <div class="flex items-center space-x-3 mb-4 shrink-0">
+                    <div class="w-10 h-10 bg-sky-50 rounded-lg flex items-center justify-center text-sky-400">
+                        <i data-lucide="mic" class="w-5 h-5"></i>
+                    </div>
+                    <span class="font-bold text-lg text-gray-800">智能语音导入库存</span>
+                </div>
+                
+                <!-- 录音阶段：展示声波纹 -->
+                <div x-show="voiceState === 'listening'" class="py-6 text-center space-y-6">
+                    <div class="flex items-center justify-center space-x-2 h-12">
+                        <div class="wave-bar"></div>
+                        <div class="wave-bar"></div>
+                        <div class="wave-bar text-sky-600 scale-125"></div>
+                        <div class="wave-bar"></div>
+                        <div class="wave-bar"></div>
+                    </div>
+                    <div class="space-y-1">
+                        <p class="text-xl font-black text-gray-800">请对准话筒说话...</p>
+                        <p class="text-xs text-gray-400 font-bold">请说出药品名称和包装上的总数量：</p>
+                        <p class="text-sm text-sky-400 font-black">如：“我买了30片阿司匹林”</p>
+                    </div>
+
+                    <!-- 交互功能模拟测试区 -->
+                    <div class="mt-4 p-4 bg-gray-50 rounded-2xl space-y-2 border border-gray-100 text-left">
+                        <p class="text-[11px] text-gray-400 font-black text-center uppercase tracking-wider">💡 交互功能模拟测试区 (可点击测试)</p>
+                        <div class="flex flex-col gap-2">
+                            <!-- 场景 A -->
+                            <button @click="simulatedVoiceInput('我买了30片阿司匹林肠溶片', false)" 
+                                    class="py-2.5 px-3 bg-white hover:bg-sky-50 border border-gray-200 text-xs font-black rounded-xl text-sky-600 text-left transition-all active:scale-98">
+                                🗣️ 模拟识别（药箱已有药品）: “补充 30片 阿司匹林”
+                            </button>
+                            <!-- 场景 B -->
+                            <button @click="simulatedVoiceInput('我刚买了一盒阿莫西林胶囊，一共20粒', true)" 
+                                    class="py-2.5 px-3 bg-white hover:bg-orange-50 border border-gray-200 text-xs font-black rounded-xl text-orange-600 text-left transition-all active:scale-98">
+                                🗣️ 模拟识别（药箱全新药品）: “记录 20粒 阿莫西林”
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 识别核对阶段 -->
+                <div x-show="voiceState === 'parsed'" class="space-y-6 animate-fade-in">
+                    <div class="p-5 bg-sky-50 rounded-3xl border border-sky-100 space-y-3">
+                        <div class="text-[10px] font-bold text-sky-400 uppercase tracking-widest">AI 录入识别文本：</div>
+                        <p class="text-base text-sky-900 font-bold italic leading-relaxed" 
+                           x-text="parsedVoiceResult.name === '阿莫西林胶囊' ? '“我刚买了一盒阿莫西林胶囊，一共20粒”' : '“我刚买了三十片阿司匹林肠溶片，放进药箱里。”'"></p>
+                    </div>
+
+                    <div class="p-5 border-2 border-gray-100 rounded-3xl space-y-2">
+                        <div class="flex justify-between items-center pb-2 border-b border-gray-100">
+                            <span class="text-xs text-gray-400 font-bold">匹配药品名称：</span>
+                            <span class="font-black text-lg text-gray-800" x-text="parsedVoiceResult.name"></span>
+                        </div>
+                        <div class="flex justify-between items-center pt-1">
+                            <span class="text-xs text-gray-400 font-bold">拟补充药量：</span>
+                            <span class="font-black text-xl text-emerald-500" x-text="`+ ${parsedVoiceResult.qty} ${parsedVoiceResult.unit}`"></span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <button @click="voiceState = 'listening';" class="bg-gray-100 text-gray-500 h-14 rounded-2xl font-bold flex items-center justify-center space-x-1 active:scale-95">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            <span>重新识别</span>
+                        </button>
+                        <button @click="confirmVoiceRefill()" class="bg-[#07C160] text-white h-14 rounded-2xl font-bold flex items-center justify-center space-x-1 active:scale-95 shadow-md">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                            <span>确认归档存入</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 重复服药拦截弹窗 -->
+        <div x-show="showDuplicateDrawer" x-transition x-cloak class="absolute inset-0 bg-black/60 z-50 flex flex-col justify-end text-left">
+            <div class="bg-white p-8 pb-12 rounded-t-[40px] shadow-2xl animate-bounce-in">
+                <div class="flex items-center space-x-3 mb-6">
+                    <div class="w-10 h-10 bg-amber-50 rounded-lg flex items-center justify-center text-amber-500">
+                        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                    </div>
+                    <span class="font-bold text-lg text-gray-800">重复服药风险提示</span>
+                </div>
+                
+                <div class="mb-8" x-show="duplicateMed">
+                    <h3 class="text-2xl font-black text-gray-800 mb-2" x-text="duplicateMed ? duplicateMed.name : ''"></h3>
+                    <p class="text-gray-500 text-base leading-relaxed">
+                        ⚠️ <span class="font-bold text-red-500">风险提示：</span>您已于 <span class="font-bold text-amber-600" x-text="duplicateTimeStr"></span> 完成服药登记打卡，距上次服药时间不足 1 小时，重复服药可能存在身体不适及过量风险。
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <button @click="showDuplicateDrawer = false" class="bg-gray-100 text-gray-500 h-14 rounded-2xl font-bold active:scale-95 transition-all">
+                        我知道了
+                    </button>
+                    <button @click="forceTakeMed()" class="bg-amber-400 text-white h-14 rounded-2xl font-bold active:scale-95 transition-all shadow-md">
+                        仍要登记
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 全局 Toast -->
+        <div x-show="toast" x-transition x-cloak class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] px-8 py-4 bg-black/90 text-white font-bold rounded-full shadow-2xl flex items-center space-x-2 border border-white/10 animate-fade-in">
+            <i data-lucide="check" x-show="toastType === 'success'" class="text-emerald-400 w-5 h-5"></i>
+            <i data-lucide="alert-circle" x-show="toastType === 'error'" class="text-red-400 w-5 h-5"></i>
+            <span class="text-center text-base" x-text="toast"></span>
+        </div>
+    </div>
+</body>
+</html>
